@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<title>Unterrichtsausfall {{ k.name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main>
+<h1>Unterrichtsausfall Klasse {{ k.name }}</h1>
+<p class="muted">{{ k.school }} · Schuljahr {{ k.schuljahr }}{% if stand %} · Stand Vertretungsplan {{ stand[:10] | datum }} {{ stand[11:16] }} Uhr{% endif %}</p>
+<div class="zwei">
+{% for t in tage %}
+<section class="card"><h2>{{ t.titel }}, {{ t.datum | datum }}</h2>
+  {% set aus = t.stunden | selectattr("status", "in", ["ausgefallen", "vertretung"]) | list %}
+  {% if not t.stunden %}<p class="muted">kein Unterricht</p>
+  {% elif not aus %}<p>Keine Ausfälle bekannt.</p>
+  {% else %}<table><tbody>{% for s in aus %}<tr class="st-{{ s.status }}"><td>{{ s.stunde }}.</td>
+    <td>{{ faecher.get(s.fach, s.kurs) }} <span class="muted">{{ s.kurs }}</span></td>
+    <td>{{ "findet statt mit Vertretung" if s.status == "vertretung" else "fällt aus" }}</td><td>{{ s.art or "" }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</section>
+{% endfor %}
+</div>
+<section class="card"><h2>Ausfall je Fach – {{ hj }} (bis heute)</h2>
+<table><thead><tr><th>Fach</th><th>ausgefallen</th><th>Quote</th></tr></thead><tbody>
+{% for z in zeilen %}<tr><td>{{ z.name }}</td><td>{{ z.ausgefallen }} von {{ z.geplant - z.unbekannt }}</td>
+  <td>{% if z.quote is not none %}{{ (z.quote * 100) | round | int }} %{% else %}–{% endif %}</td></tr>
+{% else %}<tr><td colspan="3">Noch keine Daten.</td></tr>{% endfor %}
+{% if zeilen %}<tr class="summe"><td>gesamt</td><td>{{ gesamt.ausgefallen }} von {{ gesamt.geplant - gesamt.unbekannt }}</td>
+  <td>{% if gesamt.quote is not none %}{{ (gesamt.quote * 100) | round | int }} %{% else %}–{% endif %}</td></tr>{% endif %}
+</tbody></table>
+<p class="muted">Gezählt werden Stunden aus dem Klassenstundenplan; „findet statt mit Vertretung“ zählt nicht als Ausfall,
+Stunden ohne Vertretungsplan-Abruf zählen nicht mit.</p></section>
+</main></body></html>

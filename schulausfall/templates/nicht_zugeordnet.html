@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Nicht zugeordnete Vertretungsplan-Zeilen</h1>
+<p>Zeilen für die Klasse, deren Kurs im Stundenplan nicht vorkommt ({{ von | datum }} – {{ bis | datum }}).
+Häufig ein neuer Kurs (Stundenplan neu importieren) oder eine andere Schreibweise.</p>
+{% for k, rows in daten %}
+<h2>{{ k.schuljahr }}-{{ k.name }}</h2>
+{% if rows %}<table><thead><tr><th>Datum</th><th>Std.</th><th>Kurs</th><th>Art</th><th>Hinweis</th></tr></thead><tbody>
+  {% for d, r in rows %}<tr><td>{{ d | datum }}</td><td>{{ r.stunde_von }}{% if r.stunde_bis != r.stunde_von %}–{{ r.stunde_bis }}{% endif %}</td>
+    <td>{{ r.fach or r.fach_alt }}</td><td>{{ r.art }}</td><td>{{ r.hinweis or "" }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p>Alles zugeordnet.</p>{% endif %}
+{% endfor %}
+{% endblock %}

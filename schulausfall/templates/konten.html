@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Konto anlegen / Passwort ändern</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" class="card" autocomplete="off">
+  <label>Benutzername <input name="username" required></label>
+  <label>Passwort (mind. 8 Zeichen) <input name="password" type="password" autocomplete="new-password" required></label>
+  <label>Schüler-Konto für
+    <select name="student_id"><option value="">– Eltern-Konto –</option>
+      {% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+  <p class="muted">Gibt es den Benutzernamen schon, wird nur das Passwort geändert.</p>
+  <button>Speichern</button>
+</form>
+{% endblock %}

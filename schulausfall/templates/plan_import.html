@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_raster.html" import raster %}
+{% block content %}
+<h1>Import Stundenplan {{ klasse.name }}</h1>
+{% if error %}<p class="error">{{ error }}</p>
+{% else %}
+<form method="post" action="{{ url_for('plan.plan_import_save', kid=klasse.id) }}" class="card">
+  <label>Gültig ab <input type="date" name="gueltig_ab" value="{{ gueltig_ab }}" required></label>
+  <input type="hidden" name="draft" value="{{ draft }}">
+  <p class="muted">Gleiches Datum wie eine vorhandene Version ersetzt diese; die Belegung bleibt erhalten.</p>
+  <button>Speichern</button>
+</form>
+{{ raster(stunden, grid, tage) }}
+{% endif %}
+{% endblock %}

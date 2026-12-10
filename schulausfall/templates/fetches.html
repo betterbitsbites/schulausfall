@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Abrufe</h1>
+<p><a href="{{ url_for('stats.nicht_zugeordnet') }}">Nicht zugeordnete Vertretungsplan-Zeilen</a></p>
+<form method="post" action="{{ url_for('web.abrufe_jetzt') }}"><button>Jetzt abrufen</button></form>
+<table>
+  <thead><tr><th>Zeit</th><th>Klasse</th><th>Status</th><th>Zeilen</th><th>Fehler</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="{{ 'ok' if r.ok else 'fail' }}">
+    <td>{{ r.fetched_at | replace('T', ' ') }}</td><td>{{ r.klasse }}</td>
+    <td>{{ 'ok' if r.ok else 'Fehler' }}</td><td>{% if r.same_as_fetch_id %}unverändert{% elif r.ok %}{{ r.n }}{% endif %}</td><td>{{ r.error or '' }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5">Noch keine Abrufe.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

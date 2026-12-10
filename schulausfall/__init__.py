@@ -1,0 +1,77 @@
+import logging
+import re
+import os
+
+from flask import Flask
+
+from . import cli, config, crypto, db
+
+
+def create_app(overrides: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    cfg = config.load(overrides)
+    if not cfg.get("SECRET_KEY"):
+        raise RuntimeError("SCHULAUSFALL_SECRET_KEY fehlt")
+    app.config.update(cfg)
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    os.makedirs(cfg["DATA_DIR"], exist_ok=True)
+    crypto.ensure_key(cfg["KEY_FILE"])
+    conn = db.connect(cfg["DB_PATH"])
+    db.migrate(conn)
+    conn.close()
+    app.teardown_appcontext(db.close_db)
+    cli.register(app)
+    from . import api, auth, public, views_dsb, views_faecher, views_kalender, views_stats, views_plan, web
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(web.bp)
+    app.register_blueprint(views_plan.bp)
+    app.register_blueprint(views_kalender.bp)
+    app.register_blueprint(views_stats.bp)
+    app.register_blueprint(views_faecher.bp)
+    app.register_blueprint(api.bp)
+    app.register_blueprint(public.bp)
+    app.register_blueprint(views_dsb.bp)
+    app.add_template_filter(_datum, "datum")
+    try:
+        from importlib.metadata import version
+        ver = version("schulausfall")
+    except Exception:  # pragma: no cover
+        ver = "dev"
+    app.context_processor(lambda: {"version": ver})
+
+    @app.context_processor
+    def _ungeprueft():
+        from flask import g
+        if getattr(g, "user", None) is None or g.user["role"] != "eltern":
+            return {"n_ungeprueft": 0, "zuordnung_offen": False, "dsb_schulen": []}
+        from .unterricht import zuordnung_offen
+        conn = db.get_db()
+        offen = any(zuordnung_offen(conn, r[0]) for r in conn.execute(
+            "select distinct student_id from lanis_kurs where aktiv=1"))
+        return {"n_ungeprueft": conn.execute("select count(*) from art_mapping where geprueft=0").fetchone()[0],
+                "zuordnung_offen": offen,
+                "dsb_schulen": conn.execute("select id, name from school where dsb_user is not null order by name").fetchall()}
+    from .unterricht_parser import anwesenheit_text
+    app.add_template_filter(anwesenheit_text, "anwesenheit")
+    maske = PanelTokenMaske()
+    app.logger.addFilter(maske)
+    logging.getLogger("werkzeug").addFilter(maske)
+    return app
+
+
+class PanelTokenMaske(logging.Filter):
+    """Zugangsschlüssel aus /panel/<token> und Klassen-Links /k/<token> nie ins Log schreiben."""
+    def filter(self, record):
+        msg = record.getMessage()
+        if "/panel/" in msg or "/k/" in msg:
+            record.msg, record.args = re.sub(r"/(panel|k)/[^\s\]\[\"'/?]+", r"/\1/***", msg), ()
+        return True
+
+
+def _datum(value) -> str:
+    """ISO-Datum (oder date) -> TT.MM.JJJJ"""
+    from datetime import date
+    if not value:
+        return ""
+    d = value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+    return d.strftime("%d.%m.%Y")

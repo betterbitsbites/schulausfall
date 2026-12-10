@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Kalender {{ z.label }}</h1>
+<form method="get" class="filter" onchange="if(event.target.name==='ziel'){location='/kalender/'+event.target.value+'?monat={{ monat.strftime('%Y-%m') }}'}else{this.submit()}">
+  <input type="hidden" name="monat" value="{{ monat.strftime('%Y-%m') }}">
+  {% if ziele %}<label>Für <select name="ziel">{% for v, t in ziele %}
+    <option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Fach <select name="fach"><option value="">alle Fächer</option>{% for f in faecher %}
+    <option value="{{ f }}" {% if f == fach %}selected{% endif %}>{{ fachnamen.get(f, f) }}</option>{% endfor %}</select></label>
+  <noscript><button>Anzeigen</button></noscript>
+</form>
+<p class="nav-months">
+  <a href="{{ url_for('kalender.kalender', ziel=z.ziel, monat=prev.strftime('%Y-%m'), fach=fach or None) }}">← {{ prev.strftime('%m/%Y') }}</a>
+  <strong>{{ monat.strftime('%m/%Y') }}</strong>
+  <a href="{{ url_for('kalender.kalender', ziel=z.ziel, monat=nxt.strftime('%Y-%m'), fach=fach or None) }}">{{ nxt.strftime('%m/%Y') }} →</a>
+</p>
+<table class="kalender">
+  <thead><tr><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th></tr></thead>
+  <tbody>
+  {% for woche in wochen %}<tr>
+    {% for d, farbe, n, im_monat in woche %}
+    <td>{% if im_monat %}<a class="tag {{ farbe }}" href="{{ url_for('kalender.tag', ziel=z.ziel, datum=d.isoformat()) }}">
+      <span class="d">{{ d.day }}</span>{% if n %}<span class="n">{{ n }} aus</span>{% endif %}</a>{% endif %}</td>
+    {% endfor %}
+  </tr>{% endfor %}
+  </tbody>
+</table>
+<p class="legende"><span class="tag rot">ausgefallen</span> <span class="tag orange">gefehlt</span>
+  <span class="tag grau">unbekannt</span> <span class="tag blau">mit Vertretung</span> <span class="tag gruen">alles stattgefunden</span></p>
+{% endblock %}

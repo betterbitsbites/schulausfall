@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Schule entfernen?</h1>
+<div class="card">
+  <p><strong>{{ school.name }}</strong> wird mit allen zugehörigen Daten gelöscht:
+    {{ n_klassen }} Klasse{{ 'n' if n_klassen != 1 }}, {{ n_students }} Schüler (inkl. Konten, Belegung, Einträge),
+    alle Abrufe und Stundenpläne. Das lässt sich nicht rückgängig machen (außer über ein DB-Backup).</p>
+  <form method="post"><input type="hidden" name="bestaetigt" value="1">
+    <button class="danger-bg">Endgültig löschen</button>
+    <a href="{{ url_for('web.setup_schule') }}">Abbrechen</a></form>
+</div>
+{% endblock %}

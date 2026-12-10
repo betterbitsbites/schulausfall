@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Ferien und schulfreie Tage</h1>
+<p>Ferien und Feiertage kommen automatisch (openholidaysapi.org, täglich 5 Uhr). Bewegliche Ferientage und
+Pädagogische Tage kommen aus dem Lanis-Schulkalender (täglich 5:10 Uhr; Pädagogischer Tag zählt als Ausfall).
+Weitere Schließtage (z. B. Konferenzen) hier eintragen. An schulfreien Tagen zählt keine Stunde.</p>
+<form method="post" class="card">
+  {% if laender|length > 1 %}<label>Bundesland <select name="bundesland">{% for b in laender %}
+    <option value="{{ b }}">{{ bundeslaender.get(b, b) }}</option>{% endfor %}</select></label>{% endif %}
+  <label>von <input type="date" name="datum_von" required></label>
+  <label>bis <input type="date" name="datum_bis"></label>
+  <label>Bezeichnung <input name="name" required placeholder="z. B. beweglicher Ferientag"></label>
+  <button>Eintragen</button>
+</form>
+<table>
+  <thead><tr><th>von</th><th>bis</th><th>Bezeichnung</th><th>Quelle</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td>{{ r.datum_von | datum }}</td><td>{{ r.datum_bis | datum }}</td><td>{{ r.name }}</td>
+    <td>{{ {"api": "automatisch (Land)", "lanis": "Lanis-Schulkalender", "manuell": "manuell"}[r.quelle] }}{% if laender|length > 1 %} ({{ r.bundesland }}){% endif %}</td>
+    <td>{% if r.quelle == "manuell" %}<form method="post" action="{{ url_for('web.ferien_loeschen', hid=r.id) }}">
+      <button>löschen</button></form>{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="5">Noch keine Einträge – der automatische Abruf läuft beim Start und täglich um 5 Uhr.</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

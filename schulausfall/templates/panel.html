@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="300"><title>Schulausfall</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>body{margin:.5rem} .card{margin:.4rem 0} h2{font-size:1rem;margin:.2rem 0} table{width:100%}</style></head>
+<body>
+{% if fehler %}<p class="error">Zugangsschlüssel ungültig oder widerrufen.</p>{% else %}
+{% for s in daten %}
+<div class="card"><strong>{{ s.schueler }}</strong> <span class="muted">{{ s.klasse }}</span>
+  {% for t in s.tage %}
+  <h2>{{ t.relativ }} {{ t.datum | datum }}{% if t.vorab %} <span class="muted">(Vorabstand)</span>{% endif %} –
+    {% if t.ausfaelle %}<span class="st-ausgefallen">{{ t.ausfaelle }} Ausfall{{ "" if t.ausfaelle == 1 else "e" }}</span>{% else %}kein Ausfall{% endif %}</h2>
+  {% if t.stunden %}<table><tbody>{% for l in t.stunden %}{% if l.status != 'stattgefunden' and l.status != 'unbekannt' %}
+    <tr class="st-{{ l.status }}"><td>{{ l.stunde }}.</td><td>{{ l.fach }}</td>
+      <td>{{ "mit Vertretung" if l.status == "vertretung" else l.status }}</td><td>{{ l.grund }}</td></tr>{% endif %}{% endfor %}
+  </tbody></table>{% endif %}
+  {% endfor %}
+</div>
+{% else %}<p>Keine Kinder sichtbar.</p>{% endfor %}
+<p class="muted"><a href="{{ url_for('web.index') }}" target="_blank" rel="noopener">In der App öffnen</a></p>
+{% endif %}
+</body></html>

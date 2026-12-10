@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Fächer {{ z.label }}</h1>
+{% if schueler|length > 1 %}<form method="get" class="filter" onchange="location='/faecher-uebersicht/'+this.ziel.value">
+  <label>Schüler <select name="ziel">{% for v, t in schueler %}<option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+</form>{% endif %}
+{% if not hat_lanis %}<p class="muted">Noch keine Daten aus „mein Unterricht“ – der Abruf läuft einmal täglich (Einstellungen → Abrufzeiten).</p>{% endif %}
+<section id="gegenpruefung" class="card">
+  <h2>Gegenprüfung mit Lanis</h2>
+  {% if not (gegen.ohne or gegen.nicht_belegt or gegen.ohne_lanis) %}<p>Alles stimmt überein.</p>{% endif %}
+  {% if gegen.nicht_belegt %}<p><strong>In Lanis, aber nicht belegt:</strong>
+    {% for x in gegen.nicht_belegt %}{{ x.name }} → {{ x.kurs }}{% if not loop.last %}, {% endif %}{% endfor %}
+    {% if g.user.role == 'eltern' %}· <a href="{{ url_for('plan.belegung', student_id=z.student_id) }}">Belegung prüfen</a>{% endif %}</p>{% endif %}
+  {% if gegen.ohne_lanis %}<p><strong>Belegt, aber kein Kurs in Lanis:</strong> {{ gegen.ohne_lanis | join(', ') }}</p>{% endif %}
+  {% if gegen.ohne %}<p><strong>In Lanis, keinem Stundenplan-Kurs zugeordnet:</strong>
+    {% for x in gegen.ohne %}{{ x.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if gegen.veraltet %}<p class="muted">Alte Kurse (gleiches Fach gibt es neuer – Lehrer- oder Fachwechsel), nicht zugeordnet:
+    {% for x in gegen.veraltet %}{{ x.name }} ({{ x.lehrkraft }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if g.user.role == 'eltern' and aktiv %}
+  <details {% if gegen.ohne or gegen.nicht_belegt or gegen.ohne_lanis %}open{% endif %}>
+  <summary>Zuordnung Lanis-Kurs ↔ Stundenplan ({{ aktiv|length }} Kurse)</summary>
+  <table><thead><tr><th>Lanis-Kurs</th><th>Lehrkraft</th><th>Stundenplan-Kurs</th></tr></thead><tbody>
+    {% for x in aktiv %}<tr {% if not x.kurs and x.id not in alt_ids %}class="st-unbekannt"{% endif %}><td>{{ x.name }}{% if x.id in alt_ids %} <span class="muted">(alter Kurs)</span>{% endif %}</td><td>{{ x.lehrkraft }}</td><td>
+      <form method="post" action="{{ url_for('faecher.zuordnung', ziel=z.ziel) }}" class="x">
+        <input type="hidden" name="lanis_kurs_id" value="{{ x.id }}">
+        <select name="kurs" onchange="this.form.submit()">{% if x.kurs_manuell %}<option value="__auto__">↺ automatisch</option>{% endif %}<option value="" {% if not x.kurs %}selected{% endif %}>– keiner –</option>
+          {% for k in plan_kurse %}<option {% if k == x.kurs %}selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+        {% if x.kurs_manuell %}<span class="muted">(von Hand)</span>{% endif %}<noscript><button>ok</button></noscript>
+      </form></td></tr>{% endfor %}
+  </tbody></table>
+  </details>
+  {% endif %}
+</section>
+<form method="get" class="filter"><label>Fach <select name="fach" onchange="this.form.submit()">
+  <option value="">alle Fächer</option>{% for k, name in optionen %}<option value="{{ k }}" {% if k == fach_filter %}selected{% endif %}>{{ name }} ({{ k }})</option>{% endfor %}
+</select></label><noscript><button>Anzeigen</button></noscript></form>
+{% for f in faecher %}
+<div class="card">
+  <h2>{{ f.fach }} <span class="muted">({{ f.kurs }})</span></h2>
+  <div class="zwei">
+    <div><h3>Letzte Stunden</h3>
+      {% if f.lessons %}<ul>{% for l in f.lessons %}<li>{{ l.datum | datum }} {{ l.stunde }}. Std. –
+        <span class="st-{{ l.status }}">{{ "mit Vertretung" if l.status == "vertretung" else l.status }}</span>{% if l.grund %} ({{ l.grund }}){% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">keine</p>{% endif %}</div>
+    <div><h3>Inhalte (Lanis)</h3>
+      {% if f.eintraege %}<ul>{% for e in f.eintraege %}<li>{{ e.datum | datum }}{% if e.stunde_von %} {{ e.stunde_von }}.{% if e.stunde_bis and e.stunde_bis != e.stunde_von %}–{{ e.stunde_bis }}.{% endif %} Std.{% endif %}
+        <a href="{{ lanis_url.format(e.lanis_id) }}{% if e.anker %}#{{ e.anker }}{% endif %}" target="_blank" rel="noopener">{{ e.thema or "(ohne Thema)" }}</a>
+        {% set anw = e.anwesenheit | anwesenheit %}{% if anw and anw not in ('anwesend', 'nicht erfasst') %}<span class="st-gefehlt">{{ anw }}</span>{% endif %}</li>{% endfor %}</ul>
+      {% elif not f.lanis %}<p class="muted">kein Lanis-Kurs zugeordnet</p>{% else %}<p class="muted">keine Einträge</p>{% endif %}</div>
+  </div>
+</div>
+{% else %}<p>Keine Belegung – bitte zuerst die Belegung festlegen.</p>{% endfor %}
+{% endblock %}

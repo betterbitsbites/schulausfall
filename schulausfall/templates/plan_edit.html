@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_raster.html" import raster %}
+{% block content %}
+<h1>Stundenplan {{ klasse.name }} – gültig ab {{ v.gueltig_ab | datum }}</h1>
+<p><a href="{{ url_for('plan.plan', kid=klasse.id) }}">← zurück</a></p>
+<form method="post" class="card inline">
+  <input type="hidden" name="aktion" value="hinzufuegen">
+  <select name="wochentag">{% for t in tage %}<option value="{{ loop.index0 }}">{{ t }}</option>{% endfor %}</select>
+  <input name="stunde" type="number" min="1" max="12" placeholder="Stunde" required>
+  <input name="kurs" placeholder="Kurs (z. B. M)" required>
+  <input name="raum" placeholder="Raum">
+  <button>Eintrag hinzufügen</button>
+</form>
+<form method="post" class="card inline">
+  <input type="hidden" name="aktion" value="kopieren">
+  <label>Als neue Version gültig ab <input type="date" name="neu_ab" required></label>
+  <button>Kopieren</button>
+</form>
+{{ raster(stunden, grid, tage, edit=True) }}
+{% endblock %}

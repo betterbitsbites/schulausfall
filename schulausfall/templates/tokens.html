@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Zugangsschlüssel (Home Assistant)</h1>
+<p>Ein Schlüssel erlaubt Home Assistant, die Ausfälle zu lesen (REST-Sensor) und die eingebettete Ansicht zu zeigen.
+Er sieht entweder alle Kinder oder nur ein gewähltes Kind (dafür braucht das Kind kein eigenes Konto). Anleitung: <code>docs/home-assistant.md</code> im Repository.</p>
+{% if neu %}<div class="card"><p><strong>Neuer Schlüssel – nur jetzt sichtbar, bitte kopieren:</strong></p>
+  <p><code id="neuer-token">{{ neu }}</code></p>
+  <p>Eingebettete Ansicht für Home Assistant (Webseiten-Karte): <code>{{ url_for('api.panel', token=neu, _external=True) }}</code></p></div>{% endif %}
+<table><thead><tr><th>Name</th><th>für</th><th>angelegt</th><th>zuletzt benutzt</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.fuer or "alle" }}</td><td>{{ r.created_at or "" }}</td><td>{{ r.last_used or "nie" }}</td>
+    <td><form method="post" action="{{ url_for('api.token_loeschen', tid=r.id) }}" onsubmit="return confirm('Schlüssel widerrufen?')">
+      <button>widerrufen</button></form></td></tr>
+  {% else %}<tr><td colspan="5">Noch keine Schlüssel.</td></tr>{% endfor %}
+</tbody></table>
+<form method="post" action="{{ url_for('api.token_neu') }}" class="card">
+  <label>Name <input name="name" placeholder="z. B. Home Assistant" required></label>
+  {% if kinder %}<label>für <select name="student_id"><option value="">alle Kinder</option>
+    {% for k in kinder %}<option value="{{ k.id }}">{{ k.name }}</option>{% endfor %}</select></label>{% endif %}
+  <button>Neuen Schlüssel erzeugen</button>
+</form>
+{% endblock %}

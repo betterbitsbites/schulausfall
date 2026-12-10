@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Belegung {{ student.name }}</h1>
+{% if not v %}<p>Für die Klasse gibt es noch keinen Stundenplan.</p>
+{% else %}
+<p class="muted">Stundenplan gültig ab {{ v.gueltig_ab | datum }}</p>
+{% if neue %}<p class="error">Neue Kurse seit der letzten Belegung – neu: {{ neue | join(', ') }}. Bitte prüfen und speichern.</p>{% endif %}
+{% if neu %}<p class="error">Für diesen Stundenplan gibt es noch keine Belegung – bitte auswählen und speichern.
+  {% if aus_lanis %}Vorauswahl aus Lanis „mein Unterricht“ (Zuordnung über Lehrkraft-Kürzel).{% endif %}</p>{% endif %}
+<form method="post">
+  <div class="card">
+    <h2>Fächer der Klasse</h2>
+    {% for k in einzel %}
+    <label class="check"><input type="checkbox" name="einzel" value="{{ k }}" {% if k in checked %}checked{% endif %}> {{ k }}{% if lehrer.get(k) %} <span class="muted">({{ lehrer[k] }})</span>{% endif %}</label>
+    {% endfor %}
+  </div>
+  {% for gid, kurse, fenster in gruppen %}
+  <div class="card">
+    <h2>Wahl: {{ fenster | join(', ') }}</h2>
+    <label class="check"><input type="radio" name="{{ gid }}" value="" {% if not (kurse | select('in', checked) | list) %}checked{% endif %}> keiner</label>
+    {% for k in kurse %}
+    <label class="check"><input type="radio" name="{{ gid }}" value="{{ k }}" {% if k in checked %}checked{% endif %}> {{ k }}{% if lehrer.get(k) %} <span class="muted">({{ lehrer[k] }})</span>{% endif %}</label>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <button>Speichern</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,397 @@
+<!DOCTYPE html> <html lang="de"> <head> <title>
+    09a - Stundenplan
+ - Schulportal Hessen - Pädagogische Organisation</title> <meta charset="utf-8"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="description" content="Schulportal Hessen"> <link rel="apple-touch-icon" sizes="48x48" href="/img/applogo/0000/fbd630b622629311e899ed4e865a64a9_48.png"> <link rel="apple-touch-icon" sizes="96x96" href="/img/applogo/0000/fbd630b622629311e899ed4e865a64a9_96.png"> <link rel="apple-touch-icon" sizes="192x192" href="/img/applogo/0000/fbd630b622629311e899ed4e865a64a9_192.png"> <link rel="manifest" href="manifests/0000/manifest.json"> <script src="js/manifest.js?1795787885"></script> <script src="js/jquery-1.11.2.min.js" type="text/javascript"></script> <script src="js/jquery-ui.min.js" type="text/javascript"></script> <script src="js/stickynav.js" type="text/javascript"></script> <script src="js/bootstrap.min.js" type="text/javascript"></script> <script src="js/jquery.cookie.js?1795787885"></script> <script src="js/jquery.logoutTimer.js?1795787885"></script> <script src="js/allPages.js?1795787885"></script> <script src="module/matheretter/js/matheretter.js?1795787885"></script> <link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16x16.png"> <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32x32.png"> <link rel="stylesheet" type="text/css" href="css/bootstrap.min.css"> <link rel="stylesheet" type="text/css" href="css/responsive-text.css"> <link rel="stylesheet" type="text/css" href="css/own.css"> <link rel="stylesheet" type="text/css" href="import/fontawesome/css/all.min.css"> <link rel="stylesheet" type="text/css" href="import/fontawesome/css/solid.min.css"> <link rel="stylesheet" type="text/css" href="import/fontawesome/css/v4-shims.min.css"> <link rel="stylesheet" type="text/css" href="css/theme.css"> <link rel="stylesheet" type="text/css" href="css/jquery-ui.min.css"> <link rel="stylesheet" type="text/css" href="css/bootstrap.submenue.css"> <link rel="stylesheet" type="text/css" href="css/schulnavbar/0000/6d9c443a4ce1632d773d5a8e9f8247e1.css"> <link rel="stylesheet" type="text/css" href="module/stundenplan/css/drawPlan.css?t=1795787886"/><link rel="stylesheet" type="text/css" href="import/choosen/chosen.min.css?t=1795787886"/> </head> <body data-config-knowledgebase="https://support.schulportal.hessen.de/knowledgebase.php"> <div class="allButFooter"> <div class="hidden-print"> <nav class="navbar navbar-default visible-lg visible-md navbar-custom navbar-first"> <div class="container"> <div class="navbar-header"> <a class="navbar-brand" href="index.php"> <img src="img/logo-schulportal-topbar.svg" title="Schulportal Hessen" style="position: relative; left: -13px; top: -16px" width="300"/> </a> </div> </div> </nav> </div> <div class="hidden-print" style="background-color: #ffffff;" id="headlogo"> <div class="container visible-lg visible-md"> <div class="masthead"> <div class="row headlogo"> <div class="col-md-12"> <img src="img/schullogo/0000/daa21a8f411fed7d026b704c4a599c62.png" class="hidden-xs img-responsive pull-left" style="padding-right: 10px; display: inline;vertical-align: middle;"/> <div style="padding-top: 15px;"> <p class="headtitle">Muster-Gymnasium <small>Musterstadt</small><span id="institutionsid" data-bezeichnung="Muster-Gymnasium" class="hidden">0000</span></p> <div class="hidden-xs tiny">"Schulportal Hessen - Pädagogische Organisation"</div> </div> </div> </div> </div> </div> </div> <div class="navbar navbar-default navbar-custom navbar-last hidden-print" role="navigation" data-toggle="sticky-onscroll"> <div class="container"> <div class="navbar-header visible-sm visible-xs"> <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar"></span> <span class="icon-bar"></span> <span class="icon-bar"></span> </button> <a class="navbar-brand" href="index.php">
+                                                                        Muster-Gymnasium
+                                                            </a> </div> <div class="navbar-collapse collapse"> <ul class="nav navbar-nav" id="menueband"> <li> <a href="index.php" data-wx="no" title="Startseite"> <i class="fa fa-home fa-fw" aria-hidden="true"></i> Start
+                            </a> </li> <li class="dropdown"> <a aria-expanded="false" role="button" data-toggle="dropdown" class="dropdown-toggle" href="#" id="topapps"> <span class="fa fa-bars"></span>
+                                Apps
+                                <span class="caret"></span> </a> <ul role="menu" class="dropdown-menu"> <li><a href="#"><i class="fa fa-spinner fa-spin fa-fw"></i> Lade ...</a></li> </ul> </li> <li class="dropdown" id="toolmenue"> <a aria-expanded="false" role="button" data-toggle="dropdown" class="dropdown-toggle" href="#" style="background: radial-gradient(rgba(255,255,255,0.5) 10%, rgba(0,0,0,0) 70%);"> <span class="fa fa-hourglass-half"></span>
+                                    Stundenplan
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                <span class="caret"></span> </a> <ul role="menu" class="dropdown-menu"> <li > <a href="stundenplan.php?a=detail_klasse&e=1&k=09a&date=2026-12-04" > <span class="fa fa-list-ul fa-fw" ></span>
+                                                    09a
+                                                                                                    </a> </li> <li role="separator" class="divider"></li> <li > <a href="https://support.schulportal.hessen.de/knowledgebase.php?category=89" target="_blank"> <span class="fa fa-question-circle fa-fw" ></span>
+                                                    FAQ
+                                                                                                    </a> </li> <li > <a href="https://info.schulportal.hessen.de/das-sph/sph-paedorg/stundenplan/" target="_blank"> <span class="fa fa-info-circle fa-fw" ></span>
+                                                    Weitere Informationen
+                                                                                                    </a> </li> </ul> </li> </ul> <ul class="nav navbar-nav navbar-right"> <li class="dropdown"> <a aria-expanded="false" role="button" data-toggle="dropdown" class="dropdown-toggle" href="#"> <i class="fa-solid fa-child"></i>
+                                            Muster, Max  (09a)
+                                                                                                                <span class="caret"></span> </a> <ul role="menu" class="dropdown-menu"> <li> <a href="benutzerverwaltung.php?a=userChangePassword" data-wx="no"> <span class="fa fa-key fa-fw"></span> Passwort ändern
+                                                </a> </li> <li> <a href="benutzerverwaltung.php?a=userMail" data-wx="no"> <span class="fa fa-at fa-fw"></span> E-Mail & Benachrichtigungen
+                                            </a> </li> <li> <a href="benutzerverwaltung.php?a=userFoto" data-wx="no"> <span class="fa fa-image fa-fw"></span> Foto
+                                                </a> </li> <li role="separator" class="divider"></li> <li> <a href="benutzerverwaltung.php?a=userData" data-wx="no"> <span class="fa fa-list fa-fw"></span> Benutzerdaten
+                                            </a> </li> <li role="separator" class="divider"></li> <li> <a href="benutzerverwaltung.php?a=userAutologins" data-wx="no"> <span class="fa fa-sign-in fa-fw"></span> Automatische Anmeldungen
+                                            </a> </li> </ul> </li> <li class="dropdown"> <a aria-expanded="false" role="button" data-toggle="dropdown" class="dropdown-toggle" href="#"> <span class="fa-solid fa-headset"></span>
+                                Support
+                                <span class="caret"></span> </a> <ul role="menu" class="dropdown-menu"> <li> <a href="lanis-support.php" data-click="support" target="_blank"> <span class="fa-solid fa-headset"></span> Support
+                                        </a> </li> <li> <a href="https://rechtstexte.schulportal.hessen.de/dse.php"> <span class="glyphicon glyphicon-eye-open"></span>Datenschutz
+                                    </a> </li> <li> <a href="https://support.schulportal.hessen.de/knowledgebase.php?category=45" target="_blank"> <span class="glyphicon glyphicon-question-sign"></span>
+                                        Hilfe/FAQ
+                                    </a> </li> <li class="divider"></li> <li> <a href="verwaltung.php?a=impressum" target="_blank"> <span class="glyphicon glyphicon-info-sign"></span>
+                                        Impressum
+                                    </a> </li> </ul> </li> <li> <a href="index.php?logout=all" data-wx="no" title="Abmeldung aus allen angebundenen Systemen"> <span class="fa fa-power-off fw"></span>
+                                        Logout
+                                    </a> </li> </ul> </div> </div> </div> <div class="container"> <div class="row clearfix hidden-print"> <div class="col-md-12 column logoutTimer"></div> </div> <div id="content"> <div class="row"> <div class="col-md-12"> <h1 data-exemplar="1">
+                09a
+                <small>Stundenplan</small> </h1> </div> </div> <div> <ul class="nav nav-tabs hidden-print" role="tablist"> <li role="presentation" class="active"><a href="#all" aria-controls="all" role="tab" data-toggle="tab">Gesamtplan 09a</a> </li> <li role="presentation"><a href="#own" aria-controls="own" role="tab" data-toggle="tab">Persönlicher Plan</a> </li> </ul> <div class="tab-content"> <div role="tabpanel" class="tab-pane active allPlan" id="all"> <h2>Gesamtplan der 09a</h2> <div class="plan" data-date="2026-12-04"> <div class="row"> <div class="col-md-6"> <span class="">
+                            Stundenplan gültig&nbsp;
+                                                                                                ab 04.12.2026                                                                                    </span> </div> <div class="col-md-6 hidden-pdf hidden-print"> </div> <span class="hidden-pdf"> <br /> </span> <div class="col-md-12"> <table class="table table-hoverRowspan table-condensed table-bordered table-centered"> <thead> <tr> <th style="width:16%">Stunde</th> <th style="width:16%">Montag</th> <th style="width:16%">Dienstag</th> <th style="width:16%">Mittwoch</th> <th style="width:16%">Donnerstag</th> <th style="width:16%">Freitag</th> </tr> </thead> <tbody> <tr> <td> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>erste Stunde</b><br /> <span class="VonBis"> <small>08:00 - 08:45</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="erste Stunde">
+                                                1.
+                                            </span> </td> <td rowspan="2" > <div class="stunde " data-mix="sb31914b05ee2febaca6b5f4d7cbd41bc" title="SPA im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>SPA</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T09
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s99595e67cf8d8bcca3dab461f0ee36de" title="G im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>G</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T10
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="sf991859a5dcf119e00a57a26bc72b382" title="WPU Latein im Raum B108 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WPU Latein</b>
+
+                                                                                                                                                                                                                        B108
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T07
+    </small> </div> <div class="stunde " data-mix="s3354ae1ff1db399288bf85447b87ec74" title="WPU Chinesisch im Raum B206 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WPU Chinesisch</b>
+
+                                                                                                                                                                                                                        B206
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T26
+    </small> </div> <div class="stunde " data-mix="sd5c274e2986292eb4108a4ff20cafc38" title="WU Cajón im Raum A009 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WU Cajón</b>
+
+                                                                                                                                                                                                                        A009
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T23
+    </small> </div> <div class="stunde " data-mix="s2140271df8d5c2db634b87323b81a8ad" title="WU INformatik 01 im Raum C203 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WU INformatik 01</b>
+
+                                                                                                                                                                                                                        C203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T18
+    </small> </div> <div class="stunde " data-mix="sa0d1dcd063d5a7c492ee89d1eeeae86a" title="WU INformatik 02 im Raum C205 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WU INformatik 02</b>
+
+                                                                                                                                                                                                                        C205
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T13
+    </small> </div> <div class="stunde " data-mix="se7852c02cfd85b57c3c7cb83d9ece409" title="WPU Theater im Raum E004 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WPU Theater</b>
+
+                                                                                                                                                                                                                        E004
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T24
+    </small> </div> <div class="stunde " data-mix="sa892f8b41278195efa7082e5c828ae97" title="101WPUTheater01 im Raum D001 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>101WPUTheater01</b>
+
+                                                                                                                                                                                                                        D001
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T06
+    </small> </div> <div class="stunde " data-mix="s3ad21484c966e7fb28efdcc3c79860ae" title="101WPUwerken01 im Raum C002 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>101WPUwerken01</b>
+
+                                                                                                                                                                                                                        C002
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T08
+    </small> </div> <div class="stunde " data-mix="s855221eb0c9fbb53098b43b4d2ff9c83" title="101WPUJIA01 im Raum B106 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>101WPUJIA01</b>
+
+                                                                                                                                                                                                                        B106
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T16
+    </small> </div> <div class="stunde " data-mix="s487861771fa89f10011f86b7fc84257e" title="WU Astronomie im Raum F005 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WU Astronomie</b>
+
+                                                                                                                                                                                                                        F005
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T03
+    </small> </div> <div class="stunde " data-mix="s487861771fa89f10011f86b7fc84257e" title="WU Astronomie im Raum B105 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WU Astronomie</b>
+
+                                                                                                                                                                                                                        B105
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T03
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s5119c2e1080b7f61599fe7214eb1cda0" title="091ETHIad02 im Raum B002 bei der Klasse/Stufe/Lerngruppe 09a  (091ETHIad02)" > <b>091ETHIad02</b>
+
+                                                                                                                                                                                                                        B002
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T11
+    </small> </div> <div class="stunde " data-mix="se57a9864a2415229fc9919ab6a12d56b" title="091REVacd02 im Raum B003 bei der Klasse/Stufe/Lerngruppe 09a  (091REVacd02)" > <b>091REVacd02</b>
+
+                                                                                                                                                                                                                        B003
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T04
+    </small> </div> <div class="stunde " data-mix="s8587ee75176f5960eeaa0453d98e4486" title="091RKAacd02 im Raum B207 bei der Klasse/Stufe/Lerngruppe 09a  (091RKAacd02)" > <b>091RKAacd02</b>
+
+                                                                                                                                                                                                                        B207
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T02
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s696df4d399127d5b64d95e0bafa573ba" title="CH im Raum F101 bei der Klasse/Stufe/Lerngruppe 09a  (091CHa01)" > <b>CH</b>
+
+                                                                                                                                                                                                                        F101
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T05
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>zweite Stunde</b><br /> <span class="VonBis"> <small>08:50 - 09:35</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="zweite Stunde">
+                                                2.
+                                            </span> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>dritte Stunde</b><br /> <span class="VonBis"> <small>09:55 - 10:40</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="dritte Stunde">
+                                                3.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s223fd9df4aebd631125ceb529b327492" title="E im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091E01)" > <b>E</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T12
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s285d8b81208ebd2c01f68f3d4f6ebc40" title="091PH05 im Raum E103 bei der Klasse/Stufe/Lerngruppe 09a  (091PH05)" > <b>091PH05</b>
+
+                                                                                                                                                                                                                        E103
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T19
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s1d47ee76bb030ed11b835fdde26e7e25" title="M im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091M01)" > <b>M</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T19
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s0f18ae051a0846d814247c21491fac04" title="BIO_BILI im Raum E104 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>BIO_BILI</b>
+
+                                                                                                                                                                                                                        E104
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T01
+    </small> </div> <div class="stunde " data-mix="s428cda23f1fa04e8a9139ba34e554d7a" title="BIO im Raum F105 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>BIO</b>
+
+                                                                                                                                                                                                                        F105
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T25
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>vierte Stunde</b><br /> <span class="VonBis"> <small>10:45 - 11:30</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="vierte Stunde">
+                                                4.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>fünfte Stunde</b><br /> <span class="VonBis"> <small>11:50 - 12:35</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="fünfte Stunde">
+                                                5.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="s99b87d8970f3598f4e7f58a8577bf327" title="POWI_ BILI im Raum C111 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>POWI_ BILI</b>
+
+                                                                                                                                                                                                                        C111
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T22
+    </small> </div> <div class="stunde " data-mix="sc96f2136fdc117d5ad6aba627b12e6c2" title="POWI im Raum B204 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>POWI</b>
+
+                                                                                                                                                                                                                        B204
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T21
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s223fd9df4aebd631125ceb529b327492" title="E im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091E01)" > <b>E</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T12
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s1d47ee76bb030ed11b835fdde26e7e25" title="M im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091M01)" > <b>M</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T19
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>sechste Stunde</b><br /> <span class="VonBis"> <small>12:40 - 13:25</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="sechste Stunde">
+                                                6.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="1" > <div class="stunde " data-mix="sb31914b05ee2febaca6b5f4d7cbd41bc" title="SPA im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>SPA</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T09
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>siebte Stunde</b><br /> <span class="VonBis"> <small>13:30 - 14:15</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="siebte Stunde">
+                                                7.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="se8063f5af4d09802f6b23ff5b35c4fe0" title="SPO im Raum SPH2 bei der Klasse/Stufe/Lerngruppe 09a  (091SPO01)" > <b>SPO</b>
+
+                                                                                                                                                                                                                        SPH2
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T20
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>achte Stunde</b><br /> <span class="VonBis"> <small>14:15 - 15:00</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="achte Stunde">
+                                                8.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s3354ae1ff1db399288bf85447b87ec74" title="WPU Chinesisch im Raum B206 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WPU Chinesisch</b>
+
+                                                                                                                                                                                                                        B206
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T26
+    </small> </div> <div class="stunde " data-mix="sf991859a5dcf119e00a57a26bc72b382" title="WPU Latein im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>WPU Latein</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T07
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s77f7fe914f5e2bb95a2c842712655835" title="KU im Raum A006 bei der Klasse/Stufe/Lerngruppe 09a  " > <b>KU</b>
+
+                                                                                                                                                                                                                        A006
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T14
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s1a2e39b1a2caad15372d64abfcb11578" title="G bili im Raum A203 bei der Klasse/Stufe/Lerngruppe 09a  (091G07)" > <b>G bili</b>
+
+                                                                                                                                                                                                                        A203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T17
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>neunte Stunde</b><br /> <span class="VonBis"> <small>15:00 - 15:45</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="neunte Stunde">
+                                                9.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> </tbody> </table> </div> </div> </div> <div class="row allPlan"> <div class="col-md-6 hidden-print"> <a href="#" id="printAll" class="btn btn-primary"><i class="fa fa-print"></i> drucken</a> <a href="stundenplan.php?e=1&a=detail_klasse&k=09a&pdf=1&date=2026-12-04" data-wx="no" class="btn btn-primary"><i class="fa-solid fa-file-pdf"></i> PDF</a> </div> </div> </div> <div role="tabpanel" class="tab-pane" id="own"> <div class="ownPlan"> <h2>Persönlicher Stundenplan für Muster, Max (09a)</h2> <div class="alert alert-warning">Der persönliche Stundenplan kann
+                                <ul> <li>noch <b>zu viele Kurse</b> beinhalten (da eine automatische Zuordnung zu den <a href="lerngruppen.php" target="_blank">Lerngruppen</a> scheitert) oder
+                                    <li><b>zu wenige Kurse</b> beinhalten (falls die <a href="lerngruppen.php" target="_blank">Lerngruppen</a>
+                                        nicht auf dem aktuellen Stand sind).
+                                    </li> </ul>
+                                Insofern hilft nur ein Blick in die <a href="lerngruppen.php" target="_blank">Lerngruppen</a>
+                                und auf den Gesamtplan.
+                            </div> <div class="plan" data-date="2026-12-04"> <div class="row"> <div class="col-md-6"> <span class="">
+                            Stundenplan gültig&nbsp;
+                                                                                                ab 04.12.2026                                                                                    </span> </div> <div class="col-md-6 hidden-pdf hidden-print"> </div> <span class="hidden-pdf"> <br /> </span> <div class="col-md-12"> <table class="table table-hoverRowspan table-condensed table-bordered table-centered"> <thead> <tr> <th style="width:16%">Stunde</th> <th style="width:16%">Montag</th> <th style="width:16%">Dienstag</th> <th style="width:16%">Mittwoch</th> <th style="width:16%">Donnerstag</th> <th style="width:16%">Freitag</th> </tr> </thead> <tbody> <tr> <td> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>erste Stunde</b><br /> <span class="VonBis"> <small>08:00 - 08:45</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="erste Stunde">
+                                                1.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>zweite Stunde</b><br /> <span class="VonBis"> <small>08:50 - 09:35</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="zweite Stunde">
+                                                2.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>dritte Stunde</b><br /> <span class="VonBis"> <small>09:55 - 10:40</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="dritte Stunde">
+                                                3.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s223fd9df4aebd631125ceb529b327492" title="E im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091E01)" > <b>E</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T12
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="s1d47ee76bb030ed11b835fdde26e7e25" title="M im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091M01)" > <b>M</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T19
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>vierte Stunde</b><br /> <span class="VonBis"> <small>10:45 - 11:30</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="vierte Stunde">
+                                                4.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>fünfte Stunde</b><br /> <span class="VonBis"> <small>11:50 - 12:35</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="fünfte Stunde">
+                                                5.
+                                            </span> </td> <td rowspan="1" > <div class="stunde " data-mix="s12d289fc1ec640b4297d994c1baf714a" title="091D01 im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091D01)" > <b>091D01</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T15
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="s223fd9df4aebd631125ceb529b327492" title="E im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091E01)" > <b>E</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T12
+    </small> </div> </td> <td rowspan="2" > <div class="stunde " data-mix="s1d47ee76bb030ed11b835fdde26e7e25" title="M im Raum B203 bei der Klasse/Stufe/Lerngruppe 09a  (091M01)" > <b>M</b>
+
+                                                                                                                                                                                                                        B203
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T19
+    </small> </div> </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>sechste Stunde</b><br /> <span class="VonBis"> <small>12:40 - 13:25</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="sechste Stunde">
+                                                6.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>siebte Stunde</b><br /> <span class="VonBis"> <small>13:30 - 14:15</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="siebte Stunde">
+                                                7.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td rowspan="2" > <div class="stunde " data-mix="se8063f5af4d09802f6b23ff5b35c4fe0" title="SPO im Raum SPH2 bei der Klasse/Stufe/Lerngruppe 09a  (091SPO01)" > <b>SPO</b>
+
+                                                                                                                                                                                                                        SPH2
+                                                                                                                                                                                                                
+                                                                                                                                                                                                                        <br /><small>
+            T20
+    </small> </div> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>achte Stunde</b><br /> <span class="VonBis"> <small>14:15 - 15:00</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="achte Stunde">
+                                                8.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> <tr> <td> <span class="hidden-xs print-show"> <b>neunte Stunde</b><br /> <span class="VonBis"> <small>15:00 - 15:45</small></span> </span> <span class="hidden-sm hidden-lg hidden-md hidden-print" title="neunte Stunde">
+                                                9.
+                                            </span> </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> <td >
+                                                                            &nbsp;                                    </td> </tr> </tbody> </table> </div> </div> </div> <div class="row"> <div class="col-md-6 hidden-print"> <a href="#" id="printOwn" class="btn btn-primary"><i class="fa fa-print"></i>
+                                    drucken</a> <a href="stundenplan.php?e=1&a=detail_klasse&k=09a&pdf=1&private=1&date=2026-12-04" data-wx="no" class="btn btn-primary"><i class="fa-solid fa-file-pdf"></i> PDF</a> </div> </div> </div> </div> </div> <span class="hidden-print"><br/><br/></span> </div> </div> </div> <div class="hidden-print footer"> <div class="row visible-lg visible-md"> <div class="cold-md-12"> <table width="100%"> <tr> <td width="50%"> <a href="index.php"><img src="img/logo-schulportal-footer.svg" width="160" height="29"></a> </td> <td style="text-align: right;" width="50%"> <a href="https://rechtstexte.schulportal.hessen.de/dse.php">Datenschutz</a>
+                                                        &nbsp;|&nbsp;
+                            <a href="verwaltung.php?a=impressum">Impressum</a> </td> </tr> </table> </div> </div> <div class="row visible-sm visible-xs"> <div class="col-sm-12 col-xs-12" style="font-size: 8pt; text-align: center;"> <a href="https://rechtstexte.schulportal.hessen.de/dse.php">Datenschutz</a>
+                                &nbsp;|&nbsp;
+                <a href="verwaltung.php?a=impressum">Impressum</a> </div> </div> </div> <script type="text/javascript" src="module/stundenplan/js/drawPlan.js?t=1795787886"></script><script type="text/javascript" src="module/stundenplan/js/sus_drawPlan.js?t=1795787886"></script><script type="text/javascript" src="import/choosen/chosen.jquery.min.js?t=1795787886"></script><script type="text/javascript" src="module/startseite/js/topapps.js?t=1795787885"></script><script type="text/javascript" src="module/pin/js/pagemenue.js?t=1795787885"></script><script type="text/javascript" src="./module/stundenplan/js/detail_klasse.js?t=1795787886"></script> </body> </html>

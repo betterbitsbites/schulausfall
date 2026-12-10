@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Eintrag – {{ z.label }}</h1>
+<form method="post" class="card">
+  <input type="hidden" name="ziel" value="{{ z.ziel }}">
+  <label>Gilt für
+    <select name="scope">
+      {% if z.student_id %}<option value="schueler" {% if vorlage == 'krank' or (stunde and vorlage != 'ganzer_tag') %}selected{% endif %}>nur {{ z.label }}</option>{% endif %}
+      <option value="klasse" {% if vorlage == 'ganzer_tag' or not z.student_id %}selected{% endif %}>Klasse {{ z.klasse }}</option>
+      <option value="schule">ganze Schule</option>
+    </select></label>
+  <label>Art
+    <select name="art">
+      <option value="ausfall" {% if vorlage != 'krank' %}selected{% endif %}>Unterricht ausgefallen</option>
+      {% if z.student_id %}<option value="fehlt" {% if vorlage == 'krank' %}selected{% endif %}>Kind hat gefehlt</option>{% endif %}
+    </select></label>
+  <label>Grund
+    <select name="grund">{% for gr in gruende %}
+      <option {% if (vorlage == 'krank' and gr == 'Krank') or (vorlage == 'ganzer_tag' and gr == 'Pädagogischer Tag') %}selected{% endif %}>{{ gr }}</option>{% endfor %}
+    </select></label>
+  <label>Eigener Grund (bei „Sonstiges“) <input name="grund_text"></label>
+  <label>Datum von <input name="datum_von" type="date" value="{{ datum }}" required></label>
+  <label>Datum bis <input name="datum_bis" type="date" value="{{ datum }}"></label>
+  <label>Stunde von (leer = ganzer Tag) <input name="stunde_von" type="number" min="1" max="12" value="{{ stunde }}"></label>
+  <label>Stunde bis <input name="stunde_bis" type="number" min="1" max="12" value="{{ stunde }}"></label>
+  <label>Notiz <input name="notiz" placeholder="z. B. Elternbrief vom …"></label>
+  <button>Speichern</button>
+</form>
+{% endblock %}

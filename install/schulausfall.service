@@ -1,0 +1,16 @@
+[Unit]
+Description=Schulausfall (Vertretungsplan-Tracker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=schulausfall
+Group=schulausfall
+Environment=TZ=Europe/Berlin
+EnvironmentFile=/etc/schulausfall/env
+ExecStart=/opt/schulausfall/.venv/bin/gunicorn -w 1 --threads 4 -b 0.0.0.0:8080 schulausfall.wsgi:app
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Abrufzeiten</h1>
+<p>Wann die App Lanis abfragt. Schreibweise: <code>mo-fr 06:30-07:30/30</code> = montags bis freitags
+von 6:30 bis 7:30 alle 30 Minuten; mehrere Zeitfenster mit <code>;</code> trennen, <code>so-do</code> geht über das Wochenende.
+Feld leeren und speichern = zurück zum Standard. Beim Anlegen eines Schülers wird außerdem sofort einmal alles abgerufen.</p>
+<p class="muted">Mit den Standardwerten sind es rund {{ pro_woche_standard }} Lanis-Abrufe pro Woche, mit deinen Einstellungen {{ pro_woche }}.</p>
+{% if fehler %}<p class="error">{{ fehler }}</p>{% endif %}
+<form method="post" class="card">
+  {% for name, titel in namen.items() %}
+  <p><label>{{ titel }}<br>
+    <input name="{{ name }}" value="{{ gueltig[name] }}" style="width:100%">
+    {% if name in eigene %}<span class="muted">eigener Wert · Standard: <code>{{ standard[name] }}</code></span>{% endif %}</label></p>
+  {% endfor %}
+  <button>Speichern</button>
+</form>
+{% endblock %}

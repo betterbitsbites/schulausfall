@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Schüler bearbeiten' if student else 'Schüler anlegen' }}</h1>
+<form method="post" class="card" autocomplete="off">
+  <label>Name <input name="name" value="{{ student.name if student else '' }}" required></label>
+  <label>Klasse
+    <select name="klasse_id">{% for k in klassen %}
+      <option value="{{ k.id }}" {% if student and student.klasse_id == k.id %}selected{% endif %}>{{ k.name }}</option>
+    {% endfor %}</select>
+  </label>
+  <label>Lanis-Benutzername <input name="lanis_user" value="{{ student.lanis_user or '' if student else '' }}"></label>
+  <label>Lanis-Passwort
+    <input name="lanis_password" type="password" autocomplete="new-password"
+           placeholder="{{ 'leer lassen = unverändert' if student and student.lanis_password_enc else '' }}">
+  </label>
+  <label class="check"><input type="checkbox" name="fetch_enabled" value="1"
+    {% if not student or student.fetch_enabled %}checked{% endif %}> Vertretungsplan mit diesem Zugang abrufen</label>
+  <button>Speichern</button>
+</form>
+{% endblock %}

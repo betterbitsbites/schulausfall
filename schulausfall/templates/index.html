@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+{% for s, tage, offen in schueler %}
+<section>
+  <h1>{{ s.name }} <span class="muted">{{ s.klasse }}</span></h1>
+  <p><a href="{{ url_for('kalender.kalender', ziel='s' ~ s.id) }}">Kalender</a>
+    {% if g.user.role == 'eltern' %}· <a href="{{ url_for('kalender.kalender', ziel='k' ~ s.klasse_id) }}">Klasse</a>{% endif %}</p>
+  {% if offen %}<p class="error"><a href="{{ url_for('plan.belegung', student_id=s.id) }}">Belegung prüfen</a> – der Stundenplan enthält Kurse, die noch nicht zugeordnet wurden.</p>{% endif %}
+  {% for day, lessons in tage %}
+  <div class="card">
+    <h2><a href="{{ url_for('kalender.tag', ziel='s' ~ s.id, datum=day.isoformat()) }}">{{ day | datum }}</a>
+      {% if loop.first %}<span class="badge">heute</span>{% else %}<span class="badge">nächster Schultag</span>{% endif %}</h2>
+    {% if lessons %}
+    <table><tbody>
+      {% for l in lessons %}<tr class="st-{{ l.status }}"><td>{{ l.stunde }}</td><td>{{ faecher.get(l.fach_key, l.kurs) }}</td>
+        <td>{{ l.status }}{% if l.vorab %} <span class="muted">(Vorabstand)</span>{% endif %}</td><td>{{ l.grund }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">Kein Unterricht erfasst.</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% for klasse, fetch, days in data %}
+<details class="card">
+  <summary>Vertretungsplan roh – Klasse {{ klasse.name }}{% if fetch %} (Abruf {{ fetch.fetched_at | replace('T', ' ') }}){% endif %}</summary>
+  {% if not fetch %}<p class="muted">Noch kein erfolgreicher Abruf.</p>{% endif %}
+  {% for day, rows in days %}
+    <h3>{{ day.day | datum }} {% if day.relative %}<span class="badge">{{ day.relative }}</span>{% endif %}</h3>
+    {% if rows %}
+    <table>
+      <thead><tr><th>Stunde</th><th>Fach</th><th>Art</th><th>Klassen</th><th>Hinweis</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.stunde_von }}{% if r.stunde_bis != r.stunde_von %}–{{ r.stunde_bis }}{% endif %}</td>
+        <td>{{ r.fach or r.fach_alt }}</td><td>{{ r.art }}</td>
+        <td>{{ r.klassen | replace(',', ', ') }}</td><td>{{ r.hinweis }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p>Keine Einträge.</p>{% endif %}
+    {% if day.last_updated %}<p class="muted">Lanis aktualisiert: {{ day.last_updated | replace('T', ' ') }}</p>{% endif %}
+  {% endfor %}
+</details>
+{% else %}
+<p>Noch keine Klasse eingerichtet.{% if g.user.role == 'eltern' %} <a href="{{ url_for('web.setup_schule') }}">Zur Einrichtung</a>{% endif %}</p>
+{% endfor %}
+{% endblock %}

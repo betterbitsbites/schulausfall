@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Zeitabschnitte {{ school.name }}</h1>
+<p>Halbjahre werden je Schuljahr automatisch angelegt (1. HJ 01.08.–31.01., 2. HJ 01.02.–31.07.).
+Grenzen bei Bedarf auf den Zeugnistag ändern. Alte Abschnitte bleiben für die Statistik erhalten.</p>
+<table>
+  <thead><tr><th>Name</th><th>von</th><th>bis</th><th></th></tr></thead>
+  <tbody>{% for t in terms %}<tr>
+    <td><input form="t{{ t.id }}" name="name" value="{{ t.name }}" required></td>
+    <td><input form="t{{ t.id }}" type="date" name="datum_von" value="{{ t.datum_von }}" required></td>
+    <td><input form="t{{ t.id }}" type="date" name="datum_bis" value="{{ t.datum_bis }}" required> <span class="muted">{{ t.datum_bis | datum }}</span></td>
+    <td><form id="t{{ t.id }}" method="post"><input type="hidden" name="id" value="{{ t.id }}"><button>speichern</button></form>
+      <form method="post" action="{{ url_for('web.zeitabschnitt_loeschen', school_id=school.id, tid=t.id) }}"
+            onsubmit="return confirm('Zeitabschnitt löschen?')"><button>löschen</button></form></td>
+  </tr>{% endfor %}</tbody>
+</table>
+<h2>Neuer Zeitabschnitt</h2>
+<form method="post" class="card">
+  <label>Name <input name="name" required></label>
+  <label>von <input type="date" name="datum_von" required></label>
+  <label>bis <input type="date" name="datum_bis" required></label>
+  <button>Anlegen</button>
+</form>
+{% endblock %}

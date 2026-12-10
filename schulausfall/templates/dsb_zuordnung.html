@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>DSBmobile: Zuordnungen</h1>
+<p>Neue Arten und Fachkürzel aus dem Vertretungsplan bekommen einen Vorschlag und gelten als ungeprüft.
+Änderungen wirken rückwirkend auf alle Auswertungen.</p>
+<h2>Art → Kategorie</h2>
+<table><thead><tr><th>Art im Plan</th><th>Zeilen</th><th>Kategorie</th></tr></thead><tbody>
+{% for a in arten %}<tr{% if not a.geprueft %} class="ungeprueft"{% endif %}><td>{{ a.art }}{% if not a.geprueft %} <span class="hinweis-rot">neu</span>{% endif %}</td><td>{{ a.n }}</td>
+  <td><form method="post" class="x"><input type="hidden" name="art" value="{{ a.art }}">
+    <select name="kategorie" onchange="this.form.submit()">{% for k in kategorien %}
+      <option value="{{ k }}"{% if k == a.kategorie %} selected{% endif %}>{{ kategorie_text[k] }}</option>{% endfor %}</select>
+    {% if not a.geprueft %}<button>passt</button>{% endif %}</form></td></tr>{% endfor %}
+</tbody></table>
+<h2>Fachkürzel → Fach</h2>
+<table><thead><tr><th>Schule</th><th>Kürzel</th><th>Zeilen</th><th>Fach</th></tr></thead><tbody>
+{% for f in faecher %}<tr><td class="muted">{{ f.schule }}</td><td>{{ f.code or '(leer)' }}{% if not f.geprueft %} <span class="hinweis-rot">neu</span>{% endif %}</td><td>{{ f.n }}</td>
+  <td><form method="post" class="x"><input type="hidden" name="school_id" value="{{ f.school_id }}"><input type="hidden" name="code" value="{{ f.code }}">
+    <select name="fach" onchange="this.form.submit()">{% for x in fach_liste %}
+      <option value="{{ x }}"{% if x == f.fach %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+    {% if not f.geprueft %}<button>passt</button>{% endif %}</form></td></tr>{% else %}<tr><td colspan="4">Noch keine Daten.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

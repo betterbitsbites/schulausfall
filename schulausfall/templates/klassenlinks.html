@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Klassen-Links</h1>
+<p>Ein Klassen-Link zeigt ohne Anmeldung die Ausfälle der Klasse (heute, nächster Schultag, Quote je Fach im Halbjahr) –
+zum Weitergeben an andere Eltern. Er enthält nie Namen, Fehlzeiten oder eure Einträge für ein Kind.
+„Neu erzeugen“ macht den alten Link ungültig. Von außen erreichbar ist er erst mit Cloudflared (siehe <code>docs/cloudflared.md</code>).</p>
+<table><thead><tr><th>Klasse</th><th>Link</th><th></th></tr></thead><tbody>
+{% for k in klassen %}<tr><td>{{ k.schuljahr }}-{{ k.name }} <span class="muted">{{ k.school }}</span></td>
+  <td>{% if k.public_token %}<code>{{ basis }}/k/{{ k.public_token }}</code>{% else %}<span class="muted">aus</span>{% endif %}</td>
+  <td><form method="post" action="{{ url_for('public.klassenlink_aendern', kid=k.id) }}" class="x">
+    <button name="aktion" value="erzeugen">{{ "neu erzeugen" if k.public_token else "erzeugen" }}</button>
+    {% if k.public_token %}<button name="aktion" value="entfernen" class="link danger">entfernen</button>{% endif %}</form></td></tr>
+{% else %}<tr><td colspan="3">Noch keine Klasse angelegt.</td></tr>{% endfor %}
+</tbody></table>
+<form method="post" action="{{ url_for('public.klassenlinks_basis') }}" class="card">
+  <label>Öffentliche Adresse (Cloudflared) <input name="basis" value="{{ basis_gespeichert }}" style="width:100%"
+    placeholder="z. B. https://schulausfall.example.de"></label>
+  <span class="muted">Leer = Adresse, unter der du die App gerade aufrufst.</span><br><button>Speichern</button>
+</form>
+{% endblock %}

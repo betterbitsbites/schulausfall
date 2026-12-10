@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ z.label }} – {{ day | datum }}</h1>
+<p class="nav-months">
+  <a href="{{ url_for('kalender.tag', ziel=z.ziel, datum=prev.isoformat()) }}">← {{ prev | datum }}</a>
+  <a href="{{ url_for('kalender.kalender', ziel=z.ziel, monat=day.strftime('%Y-%m')) }}">Kalender</a>
+  <a href="{{ url_for('kalender.tag', ziel=z.ziel, datum=nxt.isoformat()) }}">{{ nxt | datum }} →</a>
+</p>
+{% if g.user.role == 'eltern' %}
+<p class="actions">
+  <a class="button" href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), vorlage='ganzer_tag') }}">Ganzer Tag ausgefallen</a>
+  {% if z.student_id %}<a class="button" href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), vorlage='krank') }}">Krank / gefehlt</a>{% endif %}
+</p>
+{% endif %}
+{% if lessons %}
+<table>
+  <thead><tr><th>Std.</th><th>Zeit</th><th>Fach</th><th>Status</th><th>Grund</th>{% if g.user.role == 'eltern' %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in lessons %}
+  <tr class="st-{{ l.status }}">
+    <td>{{ l.stunde }}</td><td>{{ zeiten.get(l.stunde, ('',''))[0] }}</td>
+    <td>{{ faecher.get(l.fach_key, l.kurs) }} <span class="muted">{{ l.kurs }}</span></td>
+    <td>{{ "findet statt mit Vertretung" if l.status == "vertretung" else l.status }}{% if l.vorab %} <span class="muted">(Vorabstand)</span>{% endif %}
+      {% if l.art_ungeprueft %} <span class="muted">(Art ungeprüft)</span>{% endif %}</td>
+    <td>{{ l.grund }}{% if l.quelle == 'manuell' %} <span class="muted">(Eintrag)</span>{% elif l.quelle == 'lanis_kalender' %} <span class="muted">(Lanis-Kalender)</span>{% elif l.quelle == 'lanis' %} <span class="muted">(Lanis)</span>{% endif %}</td>
+    {% if g.user.role == 'eltern' %}<td><a href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), stunde=l.stunde) }}">eintragen</a></td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p>Kein Unterricht erfasst (Wochenende, vor Tracking-Beginn oder kein Stundenplan/keine Belegung).</p>{% endif %}
+{% if entries %}
+<div class="card"><h2>Einträge</h2><ul>
+  {% for e in entries %}<li>{{ e.grund }} ({{ {'schule':'Schule','klasse':'Klasse','schueler':'Schüler'}[e.scope] }},
+    {{ e.datum_von | datum }}{% if e.datum_bis != e.datum_von %}–{{ e.datum_bis | datum }}{% endif %}{% if e.stunde_von %}, Std. {{ e.stunde_von }}{% if e.stunde_bis != e.stunde_von %}–{{ e.stunde_bis }}{% endif %}{% endif %})
+    {% if e.notiz %}<span class="muted">– {{ e.notiz }}</span>{% endif %}
+    {% if e.quelle == 'lanis' %}<span class="muted">(Lanis-Kalender, ändert sich nur dort)</span>
+    {% elif g.user.role == 'eltern' %}<form method="post" action="{{ url_for('kalender.eintrag_loeschen', eid=e.id) }}" class="x">
+      <input type="hidden" name="zurueck" value="{{ request.path }}"><button class="link danger">löschen</button></form>{% endif %}</li>{% endfor %}
+</ul></div>
+{% endif %}
+{% endblock %}

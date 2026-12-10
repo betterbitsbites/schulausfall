@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Schulausfall{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('web.index') }}">Schulausfall</a>
+  {% if g.user %}
+  <nav>
+    <a href="{{ url_for('web.index') }}">Heute/Morgen</a>
+    <a href="{{ url_for('faecher.start') }}">Fächer{% if zuordnung_offen %} <span class="hinweis-rot" title="Zuordnung Lanis ↔ Stundenplan prüfen">!</span>{% endif %}</a>
+    <a href="{{ url_for('stats.start') }}">Statistik</a>
+    {% for s in dsb_schulen %}<a href="{{ url_for('dsb.schule', sid=s.id) }}">Schule{% if dsb_schulen|length > 1 %} {{ s.name }}{% endif %}</a>{% endfor %}
+    {% if g.user.role == 'eltern' %}
+    <a href="{{ url_for('web.abrufe') }}">Abrufe</a>
+    <a href="{{ url_for('web.setup_schule') }}">Einrichtung</a>
+    <a href="{{ url_for('web.ferien') }}">Ferien</a>
+    <a href="{{ url_for('web.einstellungen_arten') }}">Einstellungen{% if n_ungeprueft %} ({{ n_ungeprueft }}){% endif %}</a>
+    {% endif %}
+    <form method="post" action="{{ url_for('auth.logout') }}"><button class="link">Abmelden</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>{% block content %}{% endblock %}</main>
+<footer>schulausfall {{ version }}</footer>
+</body>
+</html>

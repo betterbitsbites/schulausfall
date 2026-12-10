@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ schule.name }}: Ausfall laut DSBmobile</h1>
+<p>{{ titel }} · {{ a.tage }} abgedeckte Schultage{% if letzter %} · letzter Abruf {{ letzter.zeit.replace('T', ' ') }}
+{% if not letzter.ok %}<span class="hinweis-rot">fehlgeschlagen</span>{% endif %}{% endif %}
+{% if offen %} · <a href="{{ url_for('dsb.zuordnung') }}" class="hinweis-rot">{{ offen }} Zuordnungen prüfen</a>{% endif %}</p>
+<p class="muted">Gezählt werden Zeilen des Vertretungsplans (Kurse einer Klasse in derselben Stunde einzeln).
+Klassen ohne Eintrag stehen trotzdem da: Das Klassenverzeichnis wächst automatisch, Lücken (z. B. 08a–08d bei 08e) werden ergänzt
+(<span class="muted">*</span>). {% if not halbjahr_vorbei %}Werte bis Halbjahresende vorläufig.{% endif %}</p>
+<table><thead><tr><th>Klasse</th>{% for k in melden %}<th>{{ kategorie_text[k] }}</th>{% endfor %}</tr></thead><tbody>
+{% for st, klassen in stufen %}
+  {% for name, k in klassen %}<tr><td>{{ name }}{% if k.ergaenzt %} <span class="muted">*</span>{% endif %}</td>
+    {% for kat in melden %}<td>{{ k[kat] or '' }}</td>{% endfor %}</tr>{% endfor %}
+  <tr class="summe"><td>{{ 'Stufe %s' % st if st else 'ohne Stufe' }}</td>{% for kat in melden %}<td><b>{{ klassen|sum(attribute='1.' ~ kat) }}</b></td>{% endfor %}</tr>
+{% else %}<tr><td colspan="5">Noch keine Daten.</td></tr>{% endfor %}
+</tbody></table>
+<p><a href="{{ url_for('dsb.meldung', sid=schule.id, von=von.isoformat(), bis=bis.isoformat()) }}">Vorschau der Meldung an den Tracker (JSON, Format v2)</a>
+– wird noch nicht gesendet.</p>
+{% endblock %}

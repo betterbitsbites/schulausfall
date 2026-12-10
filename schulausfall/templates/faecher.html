@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Fächerzuordnung</h1>
+<p class="muted">Jedes Kurskürzel wird einem Fach zugeordnet – Grundlage der Statistik und des Schulvergleichs.</p>
+<form method="post">
+<table>
+  <thead><tr><th>Kurs</th><th>Fach</th><th>bilingual</th></tr></thead>
+  <tbody>
+  {% for n, kurs, a in rows %}
+  <tr><td>{{ kurs }}</td>
+    <td><select name="fach__{{ n }}">{% for key, name in faecher.items() %}
+      <option value="{{ key }}" {% if a and a.fach_key == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+    <td><input type="checkbox" name="bili__{{ n }}" value="1" {% if a and a.bilingual %}checked{% endif %}></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<button>Speichern</button>
+</form>
+{% endblock %}

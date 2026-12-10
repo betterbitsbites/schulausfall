@@ -1,0 +1,8 @@
+*.sqlite
+capture/
+.venv/
+__pycache__/
+*.egg-info/
+.superpowers/
+.pytest_cache/
+build/

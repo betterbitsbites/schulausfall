@@ -1,0 +1,111 @@
+import csv
+import io
+from datetime import date, timedelta
+
+from flask import Blueprint, Response, g, redirect, render_template, request, url_for
+
+from .auth import login_required
+from .db import get_db
+from .stats import aggregate, summe
+from .status import lessons_range, unmatched_rows
+from .terms import ensure_terms, term_for, terms_for
+from .views_kalender import resolve_ziel, ziel_auswahl
+
+bp = Blueprint("stats", __name__)
+
+
+def _schuljahr(d: date) -> str:
+    y = d.year if d.month >= 8 else d.year - 1
+    return f"{y}/{(y + 1) % 100:02d}"
+
+
+def zeitraum(conn, school_id: int, wert: str) -> tuple[date, date, str]:
+    """'<term_id>' | 'sj:2026/27' | 'JJJJ-MM-TT..JJJJ-MM-TT'; sonst aktuelles Halbjahr."""
+    try:
+        if ".." in wert:
+            a, b = (date.fromisoformat(x) for x in wert.split("..", 1))
+            if a <= b:
+                return a, b, f"{a:%d.%m.%Y} – {b:%d.%m.%Y}"
+        elif wert.startswith("sj:"):
+            y = int(wert[3:7])
+            return date(y, 8, 1), date(y + 1, 7, 31), f"Schuljahr {wert[3:]}"
+        elif wert.isdigit():
+            t = conn.execute("select * from term where id=? and school_id=?", (int(wert), school_id)).fetchone()
+            if t:
+                return date.fromisoformat(t["datum_von"]), date.fromisoformat(t["datum_bis"]), t["name"]
+    except ValueError:
+        pass
+    heute = date.today()
+    ensure_terms(conn, school_id, _schuljahr(heute))
+    t = term_for(conn, school_id, heute)
+    if t:
+        return date.fromisoformat(t["datum_von"]), date.fromisoformat(t["datum_bis"]), t["name"]
+    return date(heute.year, 1, 1), heute, "dieses Jahr"
+
+
+def _daten(ziel):
+    z = resolve_ziel(ziel)
+    conn = get_db()
+    von, bis, label = zeitraum(conn, z["school_id"], request.args.get("zeitraum", ""))
+    bis_eff = min(bis, date.today() + timedelta(days=1))
+    lessons = lessons_range(conn, z["klasse_id"], von, bis_eff, z["student_id"]) if von <= bis_eff else []
+    grund = request.args.get("grund") or None
+    return z, conn, von, bis, label, lessons, grund
+
+
+def erstes_ziel(conn) -> str | None:
+    if g.user["role"] == "schueler":
+        return f"s{g.user['student_id']}"
+    r = conn.execute("select id from student order by name limit 1").fetchone()
+    if r:
+        return f"s{r[0]}"
+    r = conn.execute("select id from klasse order by id limit 1").fetchone()
+    return f"k{r[0]}" if r else None
+
+
+@bp.get("/statistik")
+@login_required()
+def start():
+    ziel = erstes_ziel(get_db())
+    return redirect(url_for("stats.statistik", ziel=ziel) if ziel else url_for("web.index"))
+
+
+@bp.get("/statistik/<ziel>.csv")
+@login_required()
+def statistik_csv(ziel):
+    z, conn, von, bis, label, lessons, grund = _daten(ziel)
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";", lineterminator="\n")
+    w.writerow(["Fach", "geplant", "stattgefunden", "Vertretung", "ausgefallen", "gefehlt", "unbekannt", "Ausfallquote"])
+    for f in aggregate(lessons, grund):
+        q = "" if f.quote is None else f"{f.quote * 100:.1f}".replace(".", ",")
+        w.writerow([f.name, f.geplant, f.stattgefunden, f.vertretung, f.ausgefallen, f.gefehlt, f.unbekannt, q])
+    name = f"statistik_{z['ziel']}_{von}_{bis}.csv"
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@bp.get("/statistik/<ziel>")
+@login_required()
+def statistik(ziel):
+    z, conn, von, bis, label, lessons, grund = _daten(ziel)
+    rows = aggregate(lessons, grund)
+    gruende = sorted({l.grund for l in lessons if l.status == "ausgefallen" and l.grund})
+    ziele = ziel_auswahl(conn) if g.user["role"] == "eltern" else []
+    return render_template("statistik.html", z=z, rows=rows, total=summe(rows), label=label, von=von, bis=bis,
+                           terms=terms_for(conn, z["school_id"]), gruende=gruende, grund=grund or "",
+                           zeitraum=request.args.get("zeitraum", ""), ziele=ziele)
+
+
+@bp.get("/abrufe/nicht-zugeordnet")
+@login_required("eltern")
+def nicht_zugeordnet():
+    conn = get_db()
+    try:
+        bis = date.fromisoformat(request.args.get("bis", ""))
+    except ValueError:
+        bis = date.today() + timedelta(days=1)
+    von = bis - timedelta(days=30)
+    klassen = conn.execute("select * from klasse order by schuljahr, name").fetchall()
+    daten = [(k, unmatched_rows(conn, k["id"], von, bis)) for k in klassen]
+    return render_template("nicht_zugeordnet.html", daten=daten, von=von, bis=bis)

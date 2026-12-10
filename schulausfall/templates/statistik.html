@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Statistik {{ z.label }}</h1>
+<form method="get" class="filter">
+  {% if ziele %}<label>Für <select onchange="location='/statistik/'+this.value">{% for v, t in ziele %}
+    <option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Zeitraum <select name="zeitraum" onchange="this.form.submit()">
+    <option value="">aktuelles Halbjahr</option>
+    {% for t in terms %}<option value="{{ t.id }}" {% if zeitraum == t.id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    {% for sj in terms|map(attribute='schuljahr')|unique %}<option value="sj:{{ sj }}" {% if zeitraum == 'sj:' ~ sj %}selected{% endif %}>Schuljahr {{ sj }}</option>{% endfor %}
+  </select></label>
+  <label>Grund <select name="grund" onchange="this.form.submit()"><option value="">alle Gründe</option>
+    {% for gr in gruende %}<option {% if gr == grund %}selected{% endif %}>{{ gr }}</option>{% endfor %}</select></label>
+  <noscript><button>Anzeigen</button></noscript>
+</form>
+<p class="muted">{{ label }} ({{ von | datum }} – {{ bis | datum }}){% if grund %} · nur Ausfälle wegen „{{ grund }}“{% endif %}.
+Quote = ausgefallen ÷ (geplant − unbekannt). Vertretung zählt als stattgefunden.</p>
+<table class="stat">
+  <thead><tr><th>Fach</th><th>geplant</th><th>stattgef.</th><th>Vertretung</th><th>ausgefallen</th>
+    {% if z.student_id %}<th>gefehlt</th>{% endif %}<th>unbekannt</th><th>Ausfallquote</th></tr></thead>
+  <tbody>{% for f in rows + [total] %}
+  <tr {% if f.fach_key == 'summe' %}class="summe"{% endif %}>
+    <td>{{ "Summe" if f.fach_key == 'summe' else f.name }}</td><td>{{ f.geplant }}</td><td>{{ f.stattgefunden }}</td>
+    <td>{{ f.vertretung }}</td><td>{{ f.ausgefallen }}</td>{% if z.student_id %}<td>{{ f.gefehlt }}</td>{% endif %}
+    <td>{{ f.unbekannt }}</td>
+    <td>{% if f.quote is not none %}<span class="bar"><span style="width:{{ (f.quote * 100)|round(0) }}%"></span></span>
+      {{ "%.1f"|format(f.quote * 100) }} %{% else %}–{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="8">Keine Stunden im Zeitraum.</td></tr>{% endfor %}</tbody>
+</table>
+<p><a href="{{ url_for('stats.statistik_csv', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None) }}">Als CSV herunterladen</a></p>
+{% endblock %}

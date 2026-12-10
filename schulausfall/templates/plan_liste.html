@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_raster.html" import raster %}
+{% block content %}
+<h1>Stundenplan {{ klasse.name }}</h1>
+<form method="post" action="{{ url_for('plan.plan_import', kid=klasse.id) }}"><button>Aus Lanis importieren</button></form>
+<div class="card">
+  <h2>Versionen</h2>
+  {% if versions %}<ul>{% for v in versions %}
+    <li>{% if v.id == vid %}<strong>{% endif %}gültig ab {{ v.gueltig_ab | datum }}{% if v.id == vid %}</strong>{% endif %}
+      ({{ v.quelle }}, {{ v.n }} Einträge) ·
+      <a href="{{ url_for('plan.plan', kid=klasse.id, version=v.id) }}">ansehen</a> ·
+      <a href="{{ url_for('plan.plan_version', vid=v.id) }}">bearbeiten</a></li>
+  {% endfor %}</ul>
+  <p><a href="{{ url_for('plan.faecher', school_id=klasse.school_id) }}">Fächerzuordnung</a></p>
+  {% else %}<p>Noch kein Stundenplan. Bitte aus Lanis importieren.</p>{% endif %}
+</div>
+{% if schueler %}<p>Wahlkurse je Kind:{% for s in schueler %} <a href="{{ url_for('plan.belegung', student_id=s.id) }}">Belegung {{ s.name }}</a>{% if not loop.last %} ·{% endif %}{% endfor %}</p>{% endif %}
+{% if vid %}{{ raster(stunden, grid, tage) }}{% endif %}
+{% endblock %}

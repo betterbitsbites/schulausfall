@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>DSBmobile</h1>
+<p>Mit dem DSBmobile-Zugang der Schule werden die Vertretungspläne <b>der ganzen Schule</b> abgerufen (ohne Stundenpläne).
+Gespeichert werden je Zeile nur Klasse, Stunde, Art und Fach – nie Lehrkräfte, Räume oder Texte.
+Ein Tag zählt erst, wenn am Tag selbst abgerufen wurde. Abrufzeiten: <a href="{{ url_for('web.einstellungen_abrufe') }}">Einstellungen → Abrufzeiten</a>.
+Zuordnungen prüfen: <a href="{{ url_for('dsb.zuordnung') }}">Arten und Fächer</a>.</p>
+{% for s in schulen %}
+<div class="card">
+  <h2>{{ s.name }}{% if s.dsb_user %} · <a href="{{ url_for('dsb.schule', sid=s.id) }}">Übersicht</a>{% endif %}</h2>
+  <form method="post" action="{{ url_for('dsb.zugang_aendern', sid=s.id) }}">
+    <label>Benutzer <input name="user" value="{{ s.dsb_user or '' }}" autocomplete="off" required></label>
+    <label>Passwort <input name="passwort" type="password" autocomplete="new-password"
+      placeholder="{{ 'gespeichert – leer lassen zum Behalten' if s.dsb_password_enc else '' }}"></label>
+    <label>Kreisschlüssel <input name="kreis" value="{{ s.kreis or '' }}" pattern="\d{5}" size="6"
+      title="5 Ziffern, z. B. 06611 für Kassel"></label>
+    <button name="aktion" value="speichern">Speichern{% if not s.dsb_password_enc %} und abrufen{% endif %}</button>
+    {% if s.dsb_user %}<button name="aktion" value="entfernen" class="link danger" formnovalidate>Zugang entfernen</button>{% endif %}
+  </form>
+  {% if abrufe[s.id] %}<table><thead><tr><th>Abruf</th><th>Ergebnis</th></tr></thead><tbody>
+  {% for a in abrufe[s.id] %}<tr><td>{{ a.zeit.replace('T', ' ') }}</td>
+    <td>{% if a.ok %}ok, {{ a.seiten }} Seiten{% else %}<span class="hinweis-rot">{{ a.fehler }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</div>
+{% else %}<p>Noch keine Schule angelegt (<a href="{{ url_for('web.setup_schule') }}">Einrichtung</a>).</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,105 @@
+# Schulausfall
+
+Erfasst automatisch, welcher Unterricht ausfällt, und wertet das über Halbjahre aus – je Kind, Klasse und Fach.
+Quellen: Schulportal Hessen (Lanis: Stundenplan, Vertretungsplan, Schulkalender, „Mein Unterricht“) und
+optional DSBmobile (Vertretungspläne der ganzen Schule). Lanis und DSBmobile zeigen nur heute und morgen –
+die App sichert jeden Tag.
+
+## Installation / Update (Proxmox)
+
+Auf dem Proxmox-Host als root:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/betterbitsbites/schulausfall/main/ct/schulausfall.sh)"
+```
+
+- Erster Lauf: legt einen Debian-LXC an (Tag `schulausfall`), installiert die App und gibt
+  URL sowie das Passwort für den Benutzer `eltern` aus.
+- Jeder weitere Lauf: erkennt den Container, sichert die Datenbank
+  (`/var/lib/schulausfall/backups/`, die letzten 10) und aktualisiert auf den neuesten Stand.
+  Im Container geht auch einfach `update`.
+
+Danach unter `http://<ip>:8080` anmelden → **Einrichtung**: Schule (Lanis-Schulnummer, steht in der
+Login-Adresse nach `?i=`; Name und Ort werden ermittelt), Klasse (z. B. `09a`), Schüler mit Lanis-Zugang.
+Beim Anlegen ruft die App sofort alles einmal ab.
+
+## Abrufzeiten
+
+Standard (so wenige Abrufe wie möglich), änderbar unter **Einstellungen → Abrufzeiten**, wirkt ohne Neustart:
+
+| Was | Wann |
+|---|---|
+| Vertretungsplan (Lanis) | Mo–Fr 6:30, 7:00, 7:30, 10:00, 13:30; So–Do 19:00 |
+| Stundenplan (Lanis) | Mo–Fr 6, 7, 8 und 13 Uhr |
+| Mein Unterricht (Lanis) | Mo–Fr 17 Uhr |
+| Ferien/Feiertage (openholidaysapi.org) | montags 5:00 |
+| Schulkalender (Lanis) | montags 5:10 |
+| DSBmobile (ganze Schule) | Mo–Fr 7:30 und 15:30; So–Do 20:00 |
+
+Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
+
+## Stundenplan, Kalender, Status
+
+- **Stundenplan:** wird aus Lanis übernommen (Gesamtplan der Klasse, mit „gültig ab“); von Hand bearbeitete
+  Versionen bleiben unangetastet. Alte Tage werden mit dem damals gültigen Plan ausgewertet.
+- **Belegung:** je Schüler in Zeitfenstern mit mehreren Kursen (WU, WPU, BILI, Religion/Ethik) den Kurs wählen.
+- **Status je Stunde:** stattgefunden · mit Vertretung · ausgefallen · gefehlt · unbekannt.
+  Quote = ausgefallen ÷ (geplant − unbekannt); Vertretung zählt als stattgefunden.
+- **Eigene Einträge** im Kalender: ganzer Tag ausgefallen (Klasse oder Schule), krank/gefehlt, einzelne Stunden,
+  auch im Voraus. Eigene Einträge haben Vorrang.
+- **Ferien und Feiertage** automatisch; bewegliche Ferientage und pädagogische Tage (zählen als Ausfall) aus
+  dem Lanis-Schulkalender; weitere Schließtage unter **Ferien**.
+- **Einstellungen → Arten:** welche Vertretungs-„Art“ als Ausfall zählt (neue Arten werden markiert).
+- **Konten:** Schüler sehen nur den eigenen Plan und Kalender.
+
+## Statistik und Fächer
+
+- **Statistik** je Kind oder Klasse, Halbjahr/Schuljahr, Filter nach Grund, CSV-Export.
+  Halbjahre werden automatisch angelegt (Grenzen unter Einrichtung änderbar).
+- **Fächer:** letzte Stunden und Themen aus „Mein Unterricht“ mit Link ins Schulportal; Fehlzeiten aus der
+  Lanis-Anwesenheit zählen als „gefehlt“. Zuordnung Lanis-Kurs ↔ Stundenplan prüfbar und von Hand änderbar.
+- Vertretungsplan-Zeilen ohne passenden Kurs: **Abrufe → nicht zugeordnet**.
+
+## DSBmobile: ganze Schule
+
+Bietet die Schule DSBmobile an, unter **Einstellungen → DSBmobile** den Zugang der Schule hinterlegen.
+Dann werden die Untis-Vertretungspläne der **ganzen Schule** abgerufen – ohne Stundenpläne, nur die Abweichungen.
+
+- Gespeichert wird je Zeile nur Klasse, Stunde, Art und das geplante Fach – nie Lehrkräfte, Räume oder Texte.
+- Kategorien: *Ausfall* (ohne Ersatz, z. B. EVA), *Ausfall + Vertretung*, *Ausfall + Betreuung*;
+  Raumvertretung und Klausur zählen nicht. Unbekannte Arten werden „unklar“, Fachkürzel bekommen einen
+  Vorschlag (`E`, `Q1E_LK02` → englisch) – beides unter **DSBmobile → Arten und Fächer** prüfen.
+  Fächer, die kein Unterricht sind (z. B. `GTAB` = Ganztagsangebot), auf **ignorieren** stellen.
+- Ein Tag zählt nur, wenn am Tag selbst abgerufen wurde; verpasste Tage bleiben unbekannt.
+- Das Klassenverzeichnis wächst automatisch aus dem Plan; Lücken werden ergänzt (08e → 08a–08d).
+- Seite **Schule:** Ausfall je Klasse und Stufe. Die Meldung an den
+  [schulausfall-tracker](https://github.com/betterbitsbites/schulausfall-tracker) (Format v2) gibt es als Vorschau.
+
+Die DSBmobile-Schnittstelle ist nicht offiziell dokumentiert; vor dem Einsatz die Nutzungsbedingungen prüfen.
+
+## Home Assistant
+
+Ansicht im Dashboard, Sensor „Ausfälle morgen“ und Push-Nachricht bei Änderungen:
+[docs/home-assistant.md](docs/home-assistant.md). Zugangsschlüssel und Webhook unter **Einstellungen**.
+
+## Klassen-Link (öffentlich, ohne Anmeldung)
+
+Unter **Einstellungen → Klassen-Links** pro Klasse einen geheimen Link erzeugen (`/k/…`), z. B. für andere
+Eltern der Klasse: Ausfälle heute/nächster Schultag und Quote je Fach im Halbjahr – ohne Namen, Fehlzeiten
+oder Einträge für einzelne Kinder. Neu erzeugen macht den alten Link ungültig.
+Von außen erreichbar über Cloudflare Tunnel, nur für `/k/` und `/static/`: [docs/cloudflared.md](docs/cloudflared.md).
+Klassen-Export (JSON, versioniert): `GET /api/v1/export?klasse=<id>` mit Eltern-Zugangsschlüssel.
+
+## Daten und Sicherheit
+
+- Lanis- und DSB-Passwörter verschlüsselt in der Datenbank, Schlüssel in `/etc/schulausfall/secret.key`.
+- Keine Zugangsdaten, Schülernamen oder Schuldaten im Repository; Testdaten sind anonymisiert.
+
+## Entwicklung
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/pytest -q
+# Login-Test / Rohseiten speichern (landen in capture/, nicht im Repository):
+.venv/bin/python -m schulausfall.capture --school-id <ID> --user <lanis-user> --klasse 09a
+```

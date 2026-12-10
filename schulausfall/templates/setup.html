@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Einrichtung</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="card">
+  <h2>Schulen</h2>
+  <ul>{% for s in schools %}<li>{{ s.name }}{% if s.ort %}, {{ s.ort }}{% endif %} · {{ bundeslaender.get(s.bundesland, s.bundesland) }}
+    · Lanis {{ s.lanis_school_id }} · <a href="{{ url_for('web.zeitabschnitte', school_id=s.id) }}">Halbjahre</a>
+    <form method="post" action="{{ url_for('web.setup_schule_edit', sid=s.id) }}" class="x">
+      <select name="schulform" onchange="this.form.submit()"><option value="">Schulform …</option>
+        {% for f in schulformen %}<option {% if s.schulform == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+      <noscript><button>ok</button></noscript></form>
+    <form method="post" action="{{ url_for('web.setup_schule_loeschen', sid=s.id) }}" class="x"><button class="link danger">entfernen</button></form>
+  </li>{% endfor %}</ul>
+  <form method="post" action="{{ url_for('web.setup_schule') }}" class="inline">
+    <input name="lanis_school_id" placeholder="Lanis-Schulnummer" required>
+    <input name="name" placeholder="Name (optional, wird ermittelt)">
+    <button>Schule anlegen</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Klassen</h2>
+  <ul>{% for k in klassen %}<li>{{ k.label }} – {{ k.school }} · <a href="{{ url_for('plan.plan', kid=k.id) }}">Stundenplan</a>
+    · <a href="{{ url_for('web.setup_klasse_edit', kid=k.id) }}">bearbeiten</a></li>{% endfor %}</ul>
+  {% if schools %}
+  <form method="post" action="{{ url_for('web.setup_klasse') }}" class="inline">
+    <select name="school_id">{% for s in schools %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+    <input name="name" placeholder="z. B. 09a" required>
+    <button>Klasse anlegen</button>
+  </form>
+  {% endif %}
+</div>
+<div class="card">
+  <h2>Schüler</h2>
+  <ul>{% for s in students %}
+    <li><a href="{{ url_for('web.setup_schueler', sid=s.id) }}">{{ s.name }}</a> – {{ s.klasse }}
+      {% if s.lanis_password_enc %}· Lanis-Zugang hinterlegt{% else %}· <em>kein Lanis-Zugang</em>{% endif %}
+      {% if not s.fetch_enabled %}· Abruf aus{% endif %}
+      · <a href="{{ url_for('plan.belegung', student_id=s.id) }}">Belegung</a></li>
+  {% endfor %}</ul>
+  {% if klassen %}<a class="button" href="{{ url_for('web.setup_schueler') }}">Schüler anlegen</a>{% endif %}
+</div>
+<div class="card">
+  <h2>Konten</h2>
+  <ul>{% for u in konten %}<li>{{ u.username }} – {{ 'Eltern' if u.role == 'eltern' else 'Schüler (' ~ (u.schueler or '?') ~ ')' }}</li>{% endfor %}</ul>
+  <a class="button" href="{{ url_for('web.setup_konten') }}">Konto anlegen / Passwort ändern</a>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% macro raster(stunden, grid, tage, edit=False) %}
+<div class="scroll"><table class="raster">
+  <thead><tr><th></th>{% for t in tage %}<th>{{ t }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for s in stunden %}
+  <tr><th>{{ s }}</th>
+    {% for t in range(5) %}<td>
+      {% for e in grid.get((t, s), []) %}
+      <div class="kurs">{{ e.kurs }}{% if e.raum %} <span class="muted">{{ e.raum }}</span>{% endif %}
+        {% if edit %}<form method="post" class="x"><input type="hidden" name="aktion" value="loeschen">
+          <input type="hidden" name="entry_id" value="{{ e.id }}"><button class="link" title="entfernen">×</button></form>{% endif %}
+      </div>
+      {% endfor %}
+    </td>{% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

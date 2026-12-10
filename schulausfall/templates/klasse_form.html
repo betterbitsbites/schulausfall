@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Klasse {{ klasse.schuljahr }}-{{ klasse.name }}</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" class="card">
+  <label>Schuljahr <input name="schuljahr" value="{{ klasse.schuljahr }}" pattern="\d{4}/\d{2}" required></label>
+  <label>Tracking ab (leer = ab erstem Abruf) <input type="date" name="tracking_start" value="{{ klasse.tracking_start or '' }}"></label>
+  <button>Speichern</button>
+</form>
+{% endblock %}
