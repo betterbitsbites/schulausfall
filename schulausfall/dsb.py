@@ -279,11 +279,10 @@ def meldung_v2(conn, school_id: int, von: date, bis: date) -> dict:
         if e["kategorie"] in MELDEN:
             stunden.setdefault((e["klasse"], e["datum"]), []).append(
                 {"stunde": e["stunde"], "fach": e["fach"], "status": e["kategorie"]})
-    schulform = (s["schulform"] or "sonstige").lower().replace("ö", "oe").replace(" ", "_")
+    from .tracker import schule_v2
     return {
         "schema": 2, "instanz": inst[0] if inst else None, "erfassung": "vp",
-        "schule": {"kennung": s["lanis_school_id"], "name": s["name"], "bundesland": f"DE-{s['bundesland']}",
-                   "kreis": s["kreis"], "schulform": schulform},
+        "schule": schule_v2(s),
         "klassenverzeichnis": {"schuljahr": jahr, "klassen": [k["name"] for k in verz]},
         "klassen": [{"name": k["name"], "stufe": k["stufe"], "schuljahr": jahr,
                      "tage": [{"datum": d, "stunden": stunden.get((k["name"], d), [])} for d in tage]}

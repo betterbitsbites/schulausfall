@@ -1,0 +1,254 @@
+import json
+from datetime import date
+
+import pytest
+import requests
+import responses
+
+from schulausfall import crypto, tracker
+
+URL = "http://192.0.2.10:8090"
+HEUTE = date(2026, 12, 11)
+TOKEN = "geheimes-token-123"
+
+
+@pytest.fixture
+def schule(conn, key_file):
+    conn.execute("insert into school(id,name,lanis_school_id,schulform,kreis,dsb_user,dsb_password_enc) "
+                 "values (1,'Musterschule','9999','Gymnasium','06999','u',?)", (crypto.encrypt("pw", key_file),))
+    conn.execute("insert into setting(key,value) values ('tracker_url', ?)", (URL,))
+    conn.commit()
+    return 1
+
+
+def angemeldet(conn, key_file, zustimmung=True):
+    conn.execute("update school set tracker_instanz='tr-1', tracker_token_enc=?, tracker_status='frei', "
+                 "tracker_zustimmung=? where id=1",
+                 (crypto.encrypt(TOKEN, key_file), "2026-12-11T10:00:00" if zustimmung else None))
+    conn.commit()
+
+
+def test_schule_v2_und_schulform(conn, schule):
+    row = conn.execute("select * from school where id=1").fetchone()
+    assert tracker.schule_v2(row) == {"kennung": "9999", "name": "Musterschule", "bundesland": "DE-HE",
+                                      "kreis": "06999", "schulform": "gymnasium"}
+    conn.execute("update school set schulform='Kooperative Gesamtschule mit Oberstufe' where id=1")
+    assert tracker.schule_v2(conn.execute("select * from school where id=1").fetchone())["schulform"] == "sonstige"
+    conn.execute("update school set schulform='Integrierte Gesamtschule' where id=1")
+    assert tracker.schule_v2(conn.execute("select * from school where id=1").fetchone())["schulform"] == "gesamtschule"
+
+
+def test_pflichtangaben(conn, schule):
+    assert tracker.pflichtangaben_fehlen(conn.execute("select * from school where id=1").fetchone()) == []
+    conn.execute("update school set kreis=null, schulform=null where id=1")
+    fehlt = tracker.pflichtangaben_fehlen(conn.execute("select * from school where id=1").fetchone())
+    assert fehlt == ["Kreis", "Schulform"]
+
+
+@responses.activate
+def test_anmelden_speichert_verschluesseltes_token(conn, schule, key_file):
+    responses.post(f"{URL}/api/v2/anmeldung", status=201,
+                   json={"instanz": "tr-1", "token": TOKEN, "status": "wartend"})
+    conn.execute("insert into setting(key,value) values ('tracker_kontakt','k@example.org')")
+    tracker.anmelden(conn, 1, key_file)
+    body = json.loads(responses.calls[0].request.body)
+    assert body == {"schule": tracker.schule_v2(conn.execute("select * from school where id=1").fetchone()),
+                    "kontakt": "k@example.org"}
+    s = conn.execute("select * from school where id=1").fetchone()
+    assert s["tracker_instanz"] == "tr-1" and s["tracker_status"] == "wartend"
+    assert TOKEN not in s["tracker_token_enc"]
+    assert crypto.decrypt(s["tracker_token_enc"], key_file) == TOKEN
+
+
+@responses.activate
+def test_anmelden_fehler(conn, schule, key_file):
+    responses.post(f"{URL}/api/v2/anmeldung", status=400, json={"fehler": ["schule.kreis ungültig"]})
+    with pytest.raises(tracker.TrackerFehler, match="kreis"):
+        tracker.anmelden(conn, 1, key_file)
+    conn.execute("delete from setting where key='tracker_url'")
+    with pytest.raises(tracker.TrackerFehler, match="Adresse"):
+        tracker.anmelden(conn, 1, key_file)
+
+
+def test_anmelden_ohne_pflichtangaben(conn, schule, key_file):
+    conn.execute("update school set kreis=null where id=1")
+    with pytest.raises(tracker.TrackerFehler, match="Kreis"):
+        tracker.anmelden(conn, 1, key_file)
+
+
+@responses.activate
+def test_status_abfragen(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    responses.get(f"{URL}/api/v2/status", json={"instanz": "tr-1", "status": "wartend"})
+    assert tracker.status_abfragen(conn, 1, key_file) == "wartend"
+    assert responses.calls[0].request.headers["Authorization"] == f"Bearer {TOKEN}"
+    responses.replace(responses.GET, f"{URL}/api/v2/status", status=403, json={"fehler": "gesperrt"})
+    assert tracker.status_abfragen(conn, 1, key_file) == "gesperrt"
+
+
+def _dsb_tag(conn, datum, klasse="07a", eintraege=()):
+    conn.execute("insert or ignore into dsb_tag(school_id, datum, stand, abgerufen_am, am_tag) values (1,?,?,?,1)",
+                 (datum, datum, datum))
+    conn.execute("insert or ignore into dsb_klasse(school_id, schuljahr, name, stufe, ergaenzt) values (1,'2026/27',?,7,0)",
+                 (klasse,))
+    for stunde, art, fach in eintraege:
+        conn.execute("insert into dsb_eintrag(school_id, datum, klasse, stunde, art, fach) values (1,?,?,?,?,?)",
+                     (datum, klasse, stunde, art, fach))
+    conn.commit()
+
+
+def test_meldung_14_tage_und_tracker_instanz(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-11-26")
+    _dsb_tag(conn, "2026-11-27")
+    _dsb_tag(conn, "2026-12-10", eintraege=[(2, "Entfall", "E")])
+    m = tracker.meldung(conn, 1, HEUTE)
+    assert m["instanz"] == "tr-1" and m["erfassung"] == "vp"
+    assert [t["datum"] for t in m["klassen"][0]["tage"]] == ["2026-11-27", "2026-12-10"]
+
+
+def test_meldung_nie_ueber_schuljahresbeginn(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-07-31")
+    m = tracker.meldung(conn, 1, date(2026, 8, 5))
+    assert m["klassen"] == [] or all(t["datum"] >= "2026-08-01" for k in m["klassen"] for t in k["tage"])
+
+
+@responses.activate
+def test_senden_ok_protokoll(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", eintraege=[(2, "Entfall", "E")])
+    responses.post(f"{URL}/api/v2/meldung", json={"angenommen": 1, "abgelehnt": []})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is True
+    assert responses.calls[0].request.headers["Authorization"] == f"Bearer {TOKEN}"
+    row = conn.execute("select * from tracker_sendung").fetchone()
+    assert (row["ok"], row["angenommen"], row["abgelehnt"]) == (1, 1, 0)
+
+
+def test_ohne_zustimmung_wird_nicht_gesendet(conn, schule, key_file):
+    angemeldet(conn, key_file, zustimmung=False)
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert tracker.schulen_zum_senden(conn) == []
+
+
+@responses.activate
+@pytest.mark.parametrize("code", [401, 403])
+def test_401_403_stoppt(conn, schule, key_file, code):
+    angemeldet(conn, key_file)
+    responses.post(f"{URL}/api/v2/meldung", status=code, json={"fehler": "token"})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert conn.execute("select tracker_gestoppt from school").fetchone()[0]
+    assert tracker.schulen_zum_senden(conn) == []
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_netzfehler_und_429_kein_stopp_kein_token_im_fehler(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    responses.post(f"{URL}/api/v2/meldung", body=requests.ConnectionError(f"kaputt {TOKEN}"))
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    responses.replace(responses.POST, f"{URL}/api/v2/meldung", status=429, json={"fehler": "zu viele"})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert conn.execute("select tracker_gestoppt from school").fetchone()[0] is None
+    fehler = [r[0] for r in conn.execute("select fehler from tracker_sendung")]
+    assert len(fehler) == 2 and all(TOKEN not in f for f in fehler)
+    assert tracker.schulen_zum_senden(conn) == [1]
+
+
+@responses.activate
+def test_400_wird_protokolliert(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    responses.post(f"{URL}/api/v2/meldung", status=400, json={"fehler": ["klassen[0].name ungültig"]})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert "name ungültig" in conn.execute("select fehler from tracker_sendung").fetchone()[0]
+
+
+def test_tracker_zeitplan_standard():
+    from datetime import datetime
+    from schulausfall.fetcher import ABRUF_DEFAULTS, ABRUF_NAMEN, due_jobs
+    assert "tracker" in ABRUF_DEFAULTS and "tracker" in ABRUF_NAMEN
+    assert "tracker" in due_jobs(datetime(2026, 12, 11, 16, 0))     # Freitag
+    assert "tracker" in due_jobs(datetime(2026, 12, 13, 20, 30))    # Sonntag abends
+    assert "tracker" not in due_jobs(datetime(2026, 12, 12, 16, 0))  # Samstag
+
+
+def test_job_tracker_sendet_je_schule_und_faengt_fehler(conn, schule, key_file, monkeypatch):
+    from schulausfall import fetcher
+    angemeldet(conn, key_file)
+    conn.execute("insert into school(id,name,lanis_school_id,dsb_user,tracker_token_enc,tracker_zustimmung) "
+                 "values (2,'Zweite','8888','u','x','2026-12-11')")
+    conn.commit()
+    gesendet = []
+
+    def senden(c, sid, k, heute, session=None):
+        gesendet.append(sid)
+        if sid == 1:
+            raise RuntimeError("kaputt")
+        return True
+    monkeypatch.setattr(tracker, "status_abfragen", lambda c, sid, k, session=None: "frei")
+    monkeypatch.setattr(tracker, "senden", senden)
+
+    class App:
+        config = {"KEY_FILE": key_file}
+    fetcher._run_job("tracker", conn, App)
+    assert gesendet == [1, 2]
+
+
+# --- Review-Befunde ---------------------------------------------------------------------
+
+def test_meldung_filtert_werte_ausserhalb_des_vertrags(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", klasse="07a", eintraege=[(0, "Entfall", "E"), (13, "Entfall", "E"), (2, "Entfall", "E")])
+    _dsb_tag(conn, "2026-12-10", klasse="07a+07b", eintraege=[(2, "Entfall", "E")])
+    _dsb_tag(conn, "2026-12-10", klasse="Q1", eintraege=[(s, "Entfall", "E") for s in range(1, 9)] * 6)
+    m = tracker.meldung(conn, 1, HEUTE)
+    namen = [k["name"] for k in m["klassen"]]
+    assert "07a+07b" not in namen and "07a+07b" not in m["klassenverzeichnis"]["klassen"]
+    k07 = next(k for k in m["klassen"] if k["name"] == "07a")
+    assert [s["stunde"] for s in k07["tage"][0]["stunden"]] == [2]
+    q1 = next(k for k in m["klassen"] if k["name"] == "Q1")
+    assert len(q1["tage"][0]["stunden"]) == 8
+
+
+def test_meldung_besteht_vertragspruefung(conn, schule, key_file):
+    import re
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", klasse="Klasse 10ä", eintraege=[(2, "Entfall", "E")])
+    m = tracker.meldung(conn, 1, HEUTE)
+    for k in m["klassen"]:
+        assert re.fullmatch(r"[A-Za-z0-9/ ._-]{1,10}", k["name"])
+        for t in k["tage"]:
+            assert len(t["stunden"]) <= 40 and all(1 <= s["stunde"] <= 12 for s in t["stunden"])
+
+
+def test_schulform_auswahl_vorbelegt():
+    assert tracker._schulform("Berufliche Schule") == "berufliche_schule"
+    assert tracker._schulform("Förderschule") == "foerderschule"
+    assert tracker._schulform("Integrierte Gesamtschule") == "gesamtschule"
+
+
+@responses.activate
+@pytest.mark.parametrize("code", [401, 403])
+def test_status_401_403_stoppt_senden(conn, schule, key_file, code):
+    angemeldet(conn, key_file)
+    responses.get(f"{URL}/api/v2/status", status=code, json={"fehler": "x"})
+    tracker.status_abfragen(conn, 1, key_file)
+    assert conn.execute("select tracker_gestoppt from school").fetchone()[0]
+    assert tracker.schulen_zum_senden(conn) == []
+
+
+@responses.activate
+def test_kaputte_antwort_wird_trackerfehler(conn, schule, key_file):
+    responses.post(f"{URL}/api/v2/anmeldung", status=201, body="<html>Proxy</html>")
+    with pytest.raises(tracker.TrackerFehler):
+        tracker.anmelden(conn, 1, key_file)
+    angemeldet(conn, key_file)
+    responses.get(f"{URL}/api/v2/status", status=200, body="<html>")
+    assert tracker.status_abfragen(conn, 1, key_file) == "frei"
+
+
+def test_erneute_anmeldung_nur_nach_abmelden(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    with pytest.raises(tracker.TrackerFehler, match="bereits"):
+        tracker.anmelden(conn, 1, key_file)

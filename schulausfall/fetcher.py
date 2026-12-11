@@ -95,11 +95,13 @@ ABRUF_DEFAULTS = {
     "ferien": "mo 05:00-05:00/5",
     "kalender": "mo 05:10-05:10/5",
     "dsb": "mo-fr 07:30-07:30/5; mo-fr 15:30-15:30/5; so-do 20:00-20:00/5",
+    "tracker": "mo-fr 16:00-16:00/5; so-do 20:30-20:30/5",
 }
 ABRUF_NAMEN = {"vp": "Vertretungsplan", "plan": "Stundenplan", "unterricht": "Mein Unterricht (Inhalte, Anwesenheit)",
                "ferien": "Ferien und Feiertage (openholidaysapi.org, nicht Lanis)",
                "kalender": "Lanis-Schulkalender (bewegliche Ferientage)",
-               "dsb": "DSBmobile (ganze Schule; ein Tag zählt nur mit Abruf am Tag selbst)"}
+               "dsb": "DSBmobile (ganze Schule; ein Tag zählt nur mit Abruf am Tag selbst)",
+               "tracker": "Senden an den Schulausfall-Tracker (nur mit Zustimmung, letzte 14 Tage)"}
 _ALTER_VP_STANDARD = "mo-fr 06:30-13:30/5; mo-so 14:00-22:00/30"  # stand früher vom Installer in der env-Datei
 
 
@@ -218,6 +220,14 @@ def _run_job(name: str, conn, app) -> None:
         from . import dsb
         for sid in dsb.schulen_mit_dsb(conn):
             dsb.abrufen(conn, sid, app.config["KEY_FILE"])
+    elif name == "tracker":
+        from . import tracker
+        for sid in tracker.schulen_zum_senden(conn):
+            try:
+                tracker.status_abfragen(conn, sid, app.config["KEY_FILE"])
+                tracker.senden(conn, sid, app.config["KEY_FILE"], datetime.now().date())
+            except Exception as e:  # eine Schule darf die anderen nicht blockieren
+                log.warning("Tracker Schule %s: %s", sid, type(e).__name__)
     elif name == "plan":
         from .views_plan import import_klassenplan
         for kid in klassen_to_fetch(conn):

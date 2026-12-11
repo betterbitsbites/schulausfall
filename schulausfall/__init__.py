@@ -21,7 +21,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     conn.close()
     app.teardown_appcontext(db.close_db)
     cli.register(app)
-    from . import api, auth, public, views_dsb, views_faecher, views_kalender, views_stats, views_plan, web
+    from . import api, auth, public, views_dsb, views_faecher, views_kalender, views_stats, views_plan, views_tracker, web
     app.register_blueprint(auth.bp)
     app.register_blueprint(web.bp)
     app.register_blueprint(views_plan.bp)
@@ -31,6 +31,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(api.bp)
     app.register_blueprint(public.bp)
     app.register_blueprint(views_dsb.bp)
+    app.register_blueprint(views_tracker.bp)
     app.add_template_filter(_datum, "datum")
     try:
         from importlib.metadata import version

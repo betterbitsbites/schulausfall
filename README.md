@@ -35,6 +35,7 @@ Standard (so wenige Abrufe wie möglich), änderbar unter **Einstellungen → Ab
 | Ferien/Feiertage (openholidaysapi.org) | montags 5:00 |
 | Schulkalender (Lanis) | montags 5:10 |
 | DSBmobile (ganze Schule) | Mo–Fr 7:30 und 15:30; So–Do 20:00 |
+| Senden an den Tracker | Mo–Fr 16:00; So–Do 20:30 |
 
 Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
 
@@ -72,10 +73,26 @@ Dann werden die Untis-Vertretungspläne der **ganzen Schule** abgerufen – ohne
   Fächer, die kein Unterricht sind (z. B. `GTAB` = Ganztagsangebot), auf **ignorieren** stellen.
 - Ein Tag zählt nur, wenn am Tag selbst abgerufen wurde; verpasste Tage bleiben unbekannt.
 - Das Klassenverzeichnis wächst automatisch aus dem Plan; Lücken werden ergänzt (08e → 08a–08d).
-- Seite **Schule:** Ausfall je Klasse und Stufe. Die Meldung an den
-  [schulausfall-tracker](https://github.com/betterbitsbites/schulausfall-tracker) (Format v2) gibt es als Vorschau.
+- Seite **Schule:** Ausfall je Klasse und Stufe.
 
 Die DSBmobile-Schnittstelle ist nicht offiziell dokumentiert; vor dem Einsatz die Nutzungsbedingungen prüfen.
+
+## Schulausfall-Tracker
+
+Der [schulausfall-tracker](https://github.com/betterbitsbites/schulausfall-tracker) wertet Ausfall
+schulübergreifend aus. Unter **Einstellungen → Tracker**:
+
+1. Tracker-Adresse (z. B. `http://<ip>:8090`) und optional einen Kontakt für den Betreiber eintragen.
+2. Je Schule Kreisschlüssel und Schulform prüfen, dann **Beim Tracker anmelden**. Jede Schule bekommt
+   eine eigene Anmeldung; das Token wird verschlüsselt gespeichert.
+3. **Vorschau** ansehen (genau die Daten der nächsten Meldung) und **Zustimmen und Senden einschalten**.
+   Ohne Zustimmung wird nichts gesendet; ausschalten geht jederzeit.
+
+Gesendet werden die letzten 14 Tage (spätere Korrekturen kommen so mit): die Schule (Name, Schulnummer,
+Kreis, Schulform) und je Klasse nur Klasse, Stufe, Tag, Stunde, Fach und Kategorie, nie Personen, Räume
+oder Texte. Öffentlich gezählt wird erst, wenn der Betreiber die Anmeldung freigibt. Lehnt der
+Tracker das Token ab oder sperrt die Anmeldung, hört das Senden auf und die Seite zeigt den Grund.
+Zurzeit melden Schulen mit DSBmobile-Zugang.
 
 ## Home Assistant
 

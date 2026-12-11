@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Vorschau: {{ s.name }}</h1>
+<p>So sieht die nächste Meldung an den Tracker aus (die letzten 14 Tage). Sie enthält {{ klassen }} Klassen und
+{{ tage|length }} Tage{% if tage %} ({{ tage[0] }} bis {{ tage[-1] }}){% endif %}{% if stunden %}, gemeldete Stunden:
+{% for k, n in stunden.items() %}{{ k }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.
+Dazu die Angaben zur Schule. Keine Namen von Personen, keine Lehrkräfte, Räume oder Texte.</p>
+{% if not s.tracker_zustimmung %}
+<form method="post" action="{{ url_for('tracker.zustimmung', sid=s.id) }}">
+  <button name="aktion" value="an">Zustimmen und Senden einschalten</button>
+</form>
+{% elif s.tracker_gestoppt %}<p>Senden ist gestoppt: {{ s.tracker_gestoppt }}. <a href="{{ url_for('tracker.seite') }}">Zurück</a></p>
+{% else %}<p>Senden ist eingeschaltet. <a href="{{ url_for('tracker.seite') }}">Zurück</a></p>{% endif %}
+<pre>{{ meldung }}</pre>
+{% endblock %}

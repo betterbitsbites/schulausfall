@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Schulausfall-Tracker</h1>
+<p>Der <a href="https://github.com/betterbitsbites/schulausfall-tracker">Tracker</a> wertet Unterrichtsausfall
+schulübergreifend aus. Gesendet werden die Schule (Name, Schulnummer, Kreis, Schulform), bei der Anmeldung der
+Kontakt, und Klassendaten: Klasse, Stufe, Tag, Stunde, Fach und Kategorie – nie Namen von Personen, Lehrkräfte, Räume
+oder Texte. Gesendet wird erst nach Ihrer Zustimmung, je Schule. Zeitplan:
+<a href="{{ url_for('web.einstellungen_abrufe') }}">Einstellungen → Abrufzeiten</a> (Tracker).
+Zurzeit werden Schulen mit DSBmobile-Zugang gemeldet.</p>
+<form method="post" action="{{ url_for('tracker.einstellungen') }}" class="card">
+  <label>Tracker-Adresse <input name="url" value="{{ werte.get('tracker_url', '') }}" placeholder="http://<ip>:8090" size="32"></label>
+  <label>Kontakt (für den Betreiber des Trackers, optional) <input name="kontakt" value="{{ werte.get('tracker_kontakt', '') }}" maxlength="200" size="32"></label>
+  <button>Speichern</button>
+</form>
+{% for s in schulen %}
+<div class="card">
+  <h2>{{ s.name }}</h2>
+  {% if fehler.get(s.id) %}<p class="hinweis-rot">{{ fehler[s.id] }}</p>{% endif %}
+  <form method="post" action="{{ url_for('tracker.angaben', sid=s.id) }}">
+    <label>Kreisschlüssel <input name="kreis" value="{{ s.kreis or '' }}" pattern="\d{5}" size="6" required
+      title="5 Ziffern, z. B. 06611 für Kassel"></label>
+    <label>Schulform <select name="schulform">{% for f in schulformen %}
+      <option value="{{ f }}"{% if schulform[s.id] == f %} selected{% endif %}>{{ f }}</option>{% endfor %}</select></label>
+    <button>Angaben speichern</button>
+  </form>
+  {% if not s.tracker_token_enc %}
+    <p>Status: nicht angemeldet{% if fehlt[s.id] %} · es fehlt: {{ fehlt[s.id]|join(', ') }}{% endif %}</p>
+    {% if not fehlt[s.id] and werte.get('tracker_url') %}
+    <form method="post" action="{{ url_for('tracker.anmelden', sid=s.id) }}"><button>Beim Tracker anmelden</button></form>
+    {% endif %}
+  {% else %}
+    <p>Status beim Tracker: <b>{{ s.tracker_status or 'unbekannt' }}</b>
+      {% if s.tracker_status == 'wartend' %}(der Betreiber muss die Anmeldung noch freigeben){% endif %}
+      · Senden: {% if s.tracker_gestoppt %}<span class="hinweis-rot">gestoppt – {{ s.tracker_gestoppt }}</span>
+      {% elif s.tracker_zustimmung %}eingeschaltet seit {{ s.tracker_zustimmung[:10] }}{% else %}aus{% endif %}</p>
+    <form method="post" action="{{ url_for('tracker.status', sid=s.id) }}" class="inline"><button>Status abfragen</button></form>
+    <a href="{{ url_for('tracker.vorschau', sid=s.id) }}">Vorschau{% if not s.tracker_zustimmung %} und Zustimmung{% endif %}</a>
+    {% if s.tracker_zustimmung and not s.tracker_gestoppt %}
+    <form method="post" action="{{ url_for('tracker.senden', sid=s.id) }}" class="inline"><button>Jetzt senden</button></form>
+    <form method="post" action="{{ url_for('tracker.zustimmung', sid=s.id) }}" class="inline"><button name="aktion" value="aus" class="link">Senden ausschalten</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('tracker.abmelden', sid=s.id) }}" class="inline"><button class="link danger">Anmeldung entfernen</button></form>
+    {% if sendungen[s.id] %}<table><thead><tr><th>Gesendet</th><th>Ergebnis</th></tr></thead><tbody>
+    {% for z in sendungen[s.id] %}<tr><td>{{ z.zeit.replace('T', ' ') }}</td>
+      <td>{% if z.ok %}ok, {{ z.angenommen }} Tage angenommen{% if z.abgelehnt %}, {{ z.abgelehnt }} abgelehnt ({{ z.fehler }}){% endif %}
+      {% else %}<span class="hinweis-rot">{{ z.fehler }}</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>{% endif %}
+  {% endif %}
+</div>
+{% else %}<p>Noch keine Schule angelegt.</p>{% endfor %}
+{% endblock %}
