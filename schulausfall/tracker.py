@@ -129,13 +129,65 @@ def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
     return status
 
 
-def meldung(conn, school_id: int, heute: date) -> dict:
-    from .dsb import meldung_v2
+def _von(heute: date) -> date:
     sj_beginn = date(heute.year if heute.month >= 8 else heute.year - 1, 8, 1)
-    von = max(heute - timedelta(days=RUECKWIRKEND), sj_beginn)
-    m = meldung_v2(conn, school_id, von, heute)
-    m["instanz"] = conn.execute("select tracker_instanz from school where id=?", (school_id,)).fetchone()[0]
+    return max(heute - timedelta(days=RUECKWIRKEND), sj_beginn)
+
+
+def _instanz(conn, school_id: int) -> str | None:
+    return conn.execute("select tracker_instanz from school where id=?", (school_id,)).fetchone()[0]
+
+
+def meldung(conn, school_id: int, heute: date) -> dict:
+    """Vertretungsplan der ganzen Schule (DSB), Erfassungsart vp."""
+    from .dsb import meldung_v2
+    m = meldung_v2(conn, school_id, _von(heute), heute)
+    m["instanz"] = _instanz(conn, school_id)
     return vertragsgemaess(m)
+
+
+def _klassenschluessel(name: str) -> str:
+    return re.sub(r"^0+(?=\d)", "", name.strip().lower())
+
+
+def meldungen(conn, school_id: int, heute: date, vorschau: bool = False) -> list[dict]:
+    """Alle Meldungen einer Schule: vp (DSB) und plan (Lanis-Klassen mit Stundenplan).
+
+    Lanis-Klassen bekommen die Schreibweise des Vertretungsplans (9a → 09a). Klassentage, die die
+    plan-Meldung abdeckt, fehlen in der vp-Meldung, denn beim Tracker ersetzt je Instanz, Klasse und Tag
+    die zuletzt angenommene Meldung die vorige; ihre vp-Einträge gehen stattdessen in den plan-Tag ein
+    (ein Ausfall in einem Kurs, den der Stundenplan des Kindes nicht enthält, zählt so trotzdem).
+    plan nur mit eigener Zustimmung (`tracker_zustimmung_plan`), außer für die Vorschau."""
+    from . import meldung_plan
+    s = conn.execute("select dsb_user, tracker_zustimmung_plan from school where id=?", (school_id,)).fetchone()
+    vp = meldung(conn, school_id, heute) if s["dsb_user"] else None
+    namen = {}
+    if vp:
+        dsb = {_klassenschluessel(n): n for n in vp["klassenverzeichnis"]["klassen"]}
+        namen = {k["name"]: dsb[_klassenschluessel(k["name"])]
+                 for k in meldung_plan.plan_klassen(conn, school_id) if _klassenschluessel(k["name"]) in dsb}
+    plan = meldung_plan.meldung(conn, school_id, _von(heute), heute, namen)
+    plan["instanz"] = _instanz(conn, school_id)
+    plan = vertragsgemaess(plan)
+    if not (vorschau or s["tracker_zustimmung_plan"]):
+        plan["klassen"] = []
+    out = []
+    if vp:
+        plan_tage = {(k["name"], t["datum"]): t for k in plan["klassen"] for t in k["tage"]}
+        for k in vp["klassen"]:
+            bleiben = []
+            for t in k["tage"]:
+                pt = plan_tage.get((k["name"], t["datum"]))
+                if pt is None:
+                    bleiben.append(t)
+                else:
+                    pt["stunden"] += t["stunden"]
+            k["tage"] = bleiben
+        out.append(vp)
+        plan = vertragsgemaess(plan)
+    if plan["klassen"]:
+        out.append(plan)
+    return out
 
 
 def vertragsgemaess(m: dict) -> dict:
@@ -159,8 +211,9 @@ def vertragsgemaess(m: dict) -> dict:
 
 def schulen_zum_senden(conn) -> list[int]:
     return [r[0] for r in conn.execute(
-        "select id from school where tracker_token_enc is not null and tracker_zustimmung is not null "
-        "and tracker_gestoppt is null and dsb_user is not null order by id")]
+        "select id from school s where tracker_token_enc is not null and tracker_zustimmung is not null "
+        "and tracker_gestoppt is null and (dsb_user is not null or exists (select 1 from klasse k "
+        "join plan_version v on v.klasse_id = k.id where k.school_id = s.id)) order by id")]
 
 
 def _protokoll(conn, school_id: int, ok: bool, angenommen=None, abgelehnt=None, fehler=None) -> None:
@@ -180,28 +233,40 @@ def senden(conn, school_id: int, key_file: str, heute: date, session=None) -> bo
         return False
     try:
         url = _basis(conn)
-        m = meldung(conn, school_id, heute)
-        http = session or requests
-        r = http.post(f"{url}/api/v2/meldung", json=m, timeout=TIMEOUT,
-                      headers={"Authorization": f"Bearer {_token(s, key_file)}"})
+        liste = meldungen(conn, school_id, heute)
+        token = _token(s, key_file)
     except TrackerFehler as e:
         _protokoll(conn, school_id, False, fehler=str(e))
         return False
-    except Exception as e:  # Netz, Entschlüsselung, Daten: nie den Token oder Details in den Text
+    except Exception as e:  # Entschlüsselung, Daten: nie den Token oder Details in den Text
         _protokoll(conn, school_id, False, fehler=f"nicht gesendet ({type(e).__name__})")
         log.warning("Tracker Schule %s: %s", school_id, type(e).__name__)
         return False
-    if r.status_code == 200:
-        d = r.json()
-        _protokoll(conn, school_id, True, d.get("angenommen"), len(d.get("abgelehnt") or []),
-                   "; ".join(f"{a.get('klasse')} {a.get('datum')}: {a.get('grund')}"
-                             for a in (d.get("abgelehnt") or [])[:5]) or None)
-        return True
-    text = _fehlertext(r)
-    _protokoll(conn, school_id, False, fehler=text)
-    if r.status_code in (401, 403):
-        grund = "Token ungültig" if r.status_code == 401 else "vom Tracker gesperrt"
-        with conn:
-            conn.execute("update school set tracker_gestoppt=?, tracker_status=? where id=?",
-                         (grund, "Token ungültig" if r.status_code == 401 else "gesperrt", school_id))
-    return False
+    http = session or requests
+    angenommen, abgelehnt = 0, []
+    for m in liste:
+        try:
+            r = http.post(f"{url}/api/v2/meldung", json=m, timeout=TIMEOUT,
+                          headers={"Authorization": f"Bearer {token}"})
+        except Exception as e:  # Netz: nie den Token oder Details in den Text
+            _protokoll(conn, school_id, False, fehler=f"nicht gesendet ({type(e).__name__})")
+            log.warning("Tracker Schule %s: %s", school_id, type(e).__name__)
+            return False
+        if r.status_code != 200:
+            _protokoll(conn, school_id, False, fehler=_fehlertext(r))
+            if r.status_code in (401, 403):
+                grund = "Token ungültig" if r.status_code == 401 else "vom Tracker gesperrt"
+                with conn:
+                    conn.execute("update school set tracker_gestoppt=?, tracker_status=? where id=?",
+                                 (grund, "Token ungültig" if r.status_code == 401 else "gesperrt", school_id))
+            return False
+        try:
+            d = r.json()
+            angenommen += int(d.get("angenommen") or 0)
+            abgelehnt += list(d.get("abgelehnt") or [])
+        except (ValueError, TypeError, AttributeError):
+            _protokoll(conn, school_id, False, fehler="unerwartete Antwort des Trackers")
+            return False
+    _protokoll(conn, school_id, True, angenommen, len(abgelehnt),
+               "; ".join(f"{a.get('klasse')} {a.get('datum')}: {a.get('grund')}" for a in abgelehnt[:5]) or None)
+    return True

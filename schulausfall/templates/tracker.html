@@ -6,7 +6,7 @@ schulübergreifend aus. Gesendet werden die Schule (Name, Schulnummer, Kreis, Sc
 Kontakt, und Klassendaten: Klasse, Stufe, Tag, Stunde, Fach und Kategorie – nie Namen von Personen, Lehrkräfte, Räume
 oder Texte. Gesendet wird erst nach Ihrer Zustimmung, je Schule. Zeitplan:
 <a href="{{ url_for('web.einstellungen_abrufe') }}">Einstellungen → Abrufzeiten</a> (Tracker).
-Zurzeit werden Schulen mit DSBmobile-Zugang gemeldet.</p>
+Gemeldet werden der Vertretungsplan aus DSBmobile (ganze Schule) und Lanis-Klassen mit Stundenplan (jede Stunde mit Status).</p>
 <form method="post" action="{{ url_for('tracker.einstellungen') }}" class="card">
   <label>Tracker-Adresse <input name="url" value="{{ werte.get('tracker_url', '') }}" placeholder="http://<ip>:8090" size="32"></label>
   <label>Kontakt (für den Betreiber des Trackers, optional) <input name="kontakt" value="{{ werte.get('tracker_kontakt', '') }}" maxlength="200" size="32"></label>

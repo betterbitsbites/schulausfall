@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Vorschau: {{ s.name }}</h1>
-<p>So sieht die nächste Meldung an den Tracker aus (die letzten 14 Tage). Sie enthält {{ klassen }} Klassen und
-{{ tage|length }} Tage{% if tage %} ({{ tage[0] }} bis {{ tage[-1] }}){% endif %}{% if stunden %}, gemeldete Stunden:
-{% for k, n in stunden.items() %}{{ k }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.
-Dazu die Angaben zur Schule. Keine Namen von Personen, keine Lehrkräfte, Räume oder Texte.</p>
-{% if not s.tracker_zustimmung %}
+<p>So sehen die nächsten Meldungen an den Tracker aus (die letzten 14 Tage). Dazu die Angaben zur Schule.
+Keine Namen von Personen, keine Lehrkräfte, Räume oder Texte.</p>
+{% for t in teile %}
+<h2>{% if t.erfassung == 'plan' %}Lanis-Klassen mit Stundenplan (plan){% else %}Vertretungsplan der Schule (vp){% endif %}</h2>
+<p>{{ t.klassen }} Klassen, {{ t.tage|length }} Tage{% if t.tage %} ({{ t.tage[0] }} bis {{ t.tage[-1] }}){% endif %}{% if t.stunden %},
+gemeldete Stunden: {% for k, n in t.stunden.items() %}{{ k }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.</p>
+{% else %}<p>Zurzeit gibt es nichts zu melden.</p>
+{% endfor %}
+{% if not s.tracker_zustimmung or (not s.tracker_zustimmung_plan and teile|selectattr('erfassung', 'equalto', 'plan')|list) %}
+{% if s.tracker_zustimmung %}<p>Neu: Lanis-Klassen mit Stundenplan. Sie werden erst nach Ihrer Zustimmung gesendet.</p>{% endif %}
 <form method="post" action="{{ url_for('tracker.zustimmung', sid=s.id) }}">
   <button name="aktion" value="an">Zustimmen und Senden einschalten</button>
 </form>
 {% elif s.tracker_gestoppt %}<p>Senden ist gestoppt: {{ s.tracker_gestoppt }}. <a href="{{ url_for('tracker.seite') }}">Zurück</a></p>
 {% else %}<p>Senden ist eingeschaltet. <a href="{{ url_for('tracker.seite') }}">Zurück</a></p>{% endif %}
-<pre>{{ meldung }}</pre>
+{% for t in teile %}<pre>{{ t.json }}</pre>{% endfor %}
 {% endblock %}

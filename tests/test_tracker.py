@@ -21,10 +21,12 @@ def schule(conn, key_file):
     return 1
 
 
-def angemeldet(conn, key_file, zustimmung=True):
+def angemeldet(conn, key_file, zustimmung=True, plan=None):
+    plan = zustimmung if plan is None else plan
     conn.execute("update school set tracker_instanz='tr-1', tracker_token_enc=?, tracker_status='frei', "
-                 "tracker_zustimmung=? where id=1",
-                 (crypto.encrypt(TOKEN, key_file), "2026-12-11T10:00:00" if zustimmung else None))
+                 "tracker_zustimmung=?, tracker_zustimmung_plan=? where id=1",
+                 (crypto.encrypt(TOKEN, key_file), "2026-12-11T10:00:00" if zustimmung else None,
+                  "2026-12-11T10:00:00" if plan else None))
     conn.commit()
 
 
@@ -252,3 +254,61 @@ def test_erneute_anmeldung_nur_nach_abmelden(conn, schule, key_file):
     angemeldet(conn, key_file)
     with pytest.raises(tracker.TrackerFehler, match="bereits"):
         tracker.anmelden(conn, 1, key_file)
+
+
+def _lanis_klasse(conn, name="9a", tag="2026-12-11"):
+    """Lanis-Klasse mit Plan (Freitag 1. Stunde CH) und abgerufenem Vertretungsplan für `tag`."""
+    conn.execute("insert into klasse(id,school_id,name,tracking_start) values (5,1,?,'2026-12-01')", (name,))
+    conn.execute("insert into plan_version(id,klasse_id,gueltig_ab) values (5,5,'2026-12-01')")
+    conn.execute("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (5,4,1,'CH')")
+    fid = conn.execute("insert into vp_fetch(klasse_id,fetched_at,ok) values (5,?,1)", (f"{tag}T07:00",)).lastrowid
+    conn.execute("insert into vp_day(fetch_id,day,relative) values (?,?,'heute')", (fid, tag))
+    conn.commit()
+
+
+def test_meldungen_plan_ersetzt_vp_fuer_dieselbe_klasse(conn, schule, key_file):
+    angemeldet(conn, key_file, plan=True)
+    _dsb_tag(conn, "2026-12-10", klasse="09a")
+    _dsb_tag(conn, "2026-12-11", klasse="09a", eintraege=[(1, "Entfall", "CH")])
+    _lanis_klasse(conn, "9a")
+    vp, plan = tracker.meldungen(conn, 1, HEUTE)
+    assert (vp["erfassung"], plan["erfassung"]) == ("vp", "plan")
+    assert plan["instanz"] == "tr-1"
+    assert [(k["name"], [t["datum"] for t in k["tage"]]) for k in plan["klassen"]] == [("09a", ["2026-12-11"])]
+    assert [t["datum"] for t in vp["klassen"][0]["tage"]] == ["2026-12-10"]
+    assert "09a" in vp["klassenverzeichnis"]["klassen"]
+
+
+def test_meldungen_nur_lanis(conn, schule, key_file):
+    conn.execute("update school set dsb_user=null, dsb_password_enc=null")
+    angemeldet(conn, key_file)
+    _lanis_klasse(conn)
+    assert [m["erfassung"] for m in tracker.meldungen(conn, 1, HEUTE)] == ["plan"]
+    assert tracker.schulen_zum_senden(conn) == [1]
+
+
+@responses.activate
+def test_senden_schickt_beide_meldungen(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", klasse="07a")
+    _lanis_klasse(conn)
+    responses.post(f"{URL}/api/v2/meldung", json={"angenommen": 2, "abgelehnt": []})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is True
+    assert [json.loads(c.request.body)["erfassung"] for c in responses.calls] == ["vp", "plan"]
+    assert conn.execute("select angenommen from tracker_sendung").fetchone()[0] == 4
+
+
+def test_meldungen_dsb_ausfall_ergaenzt_plan_tag(conn, schule, key_file):
+    angemeldet(conn, key_file, plan=True)
+    _dsb_tag(conn, "2026-12-11", klasse="09a", eintraege=[(3, "Entfall", "REV")])
+    _lanis_klasse(conn, "9a")
+    plan = tracker.meldungen(conn, 1, HEUTE)[1]
+    assert {(s["stunde"], s["status"]) for s in plan["klassen"][0]["tage"][0]["stunden"]} == {
+        (1, "stattgefunden"), (3, "ausfall")}
+
+
+def test_plan_nur_mit_eigener_zustimmung(conn, schule, key_file):
+    angemeldet(conn, key_file, plan=False)
+    _lanis_klasse(conn)
+    assert [m["erfassung"] for m in tracker.meldungen(conn, 1, HEUTE)] == ["vp"]
+    assert [m["erfassung"] for m in tracker.meldungen(conn, 1, HEUTE, vorschau=True)] == ["vp", "plan"]

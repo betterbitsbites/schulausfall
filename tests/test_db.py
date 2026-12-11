@@ -3,8 +3,8 @@ from schulausfall import db, create_app
 
 def test_migrate_creates_tables_and_is_idempotent(tmp_path):
     conn = db.connect(str(tmp_path / "t.sqlite"))
-    assert db.migrate(conn) == 11
-    assert db.migrate(conn) == 11
+    assert db.migrate(conn) == 12
+    assert db.migrate(conn) == 12
     names = {r[0] for r in conn.execute("select name from sqlite_master where type='table'")}
     assert {"school", "klasse", "student", "app_user", "vp_fetch", "vp_day", "vp_row", "period_time",
             "plan_version", "plan_entry", "course_alias", "enrollment", "manual_entry", "art_mapping",
@@ -40,7 +40,7 @@ def test_existing_klasse_gets_schuljahr(tmp_path, monkeypatch):
     conn.execute("insert into klasse(id,school_id,name) values (1,1,'09a')")
     conn.commit()
     monkeypatch.undo()
-    assert db.migrate(conn) == 11
+    assert db.migrate(conn) == 12
     assert conn.execute("select schuljahr from klasse").fetchone()[0] == "2026/27"
 
 

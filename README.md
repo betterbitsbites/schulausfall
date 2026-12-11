@@ -92,7 +92,10 @@ Gesendet werden die letzten 14 Tage (spätere Korrekturen kommen so mit): die Sc
 Kreis, Schulform) und je Klasse nur Klasse, Stufe, Tag, Stunde, Fach und Kategorie, nie Personen, Räume
 oder Texte. Öffentlich gezählt wird erst, wenn der Betreiber die Anmeldung freigibt. Lehnt der
 Tracker das Token ab oder sperrt die Anmeldung, hört das Senden auf und die Seite zeigt den Grund.
-Zurzeit melden Schulen mit DSBmobile-Zugang.
+Gemeldet werden zwei Arten: der Vertretungsplan aus DSBmobile für die ganze Schule (`vp`, nur
+Abweichungen) und Lanis-Klassen mit Stundenplan (`plan`, jede Stunde mit Status). Ein Tag einer
+Lanis-Klasse geht nur ein, wenn für ihn der Vertretungsplan abgerufen wurde. Hat eine Schule beides,
+zählt für eine Lanis-Klasse an diesem Tag nur die genauere `plan`-Meldung.
 
 ## Home Assistant
 

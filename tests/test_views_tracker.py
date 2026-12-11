@@ -128,3 +128,30 @@ def test_schulform_freitext_wird_vorausgewaehlt(eltern, conn_app):
     conn_app.execute("update school set schulform='Integrierte Gesamtschule'"); conn_app.commit()
     html = eltern.get("/einstellungen/tracker").get_data(as_text=True)
     assert '<option value="gesamtschule" selected>' in html
+
+
+
+def test_vorschau_zeigt_plan_meldung(app, eltern, conn_app, monkeypatch):
+    from datetime import date
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    c = conn_app
+    c.execute("insert into klasse(id,school_id,name,tracking_start) values (5,1,'9a','2026-12-01')")
+    c.execute("insert into plan_version(id,klasse_id,gueltig_ab) values (5,5,'2026-12-01')")
+    c.execute("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (5,4,1,'CH')")
+    fid = c.execute("insert into vp_fetch(klasse_id,fetched_at,ok) values (5,'2026-12-11T07:00',1)").lastrowid
+    c.execute("insert into vp_day(fetch_id,day,relative) values (?,'2026-12-11','heute')", (fid,))
+    c.commit()
+    monkeypatch.setattr("schulausfall.views_tracker.heute", lambda: date(2026, 12, 11))
+    html = eltern.get("/einstellungen/tracker/1/vorschau").get_data(as_text=True)
+    assert "&#34;plan&#34;" in html or '"plan"' in html
+    assert "Lanis" in eltern.get("/einstellungen/tracker").get_data(as_text=True)
+
+
+def test_zustimmung_setzt_auch_plan(app, eltern, conn_app):
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    eltern.post("/einstellungen/tracker/1/zustimmung", data={"aktion": "an"})
+    assert conn_app.execute("select tracker_zustimmung_plan from school").fetchone()[0]
+    eltern.post("/einstellungen/tracker/1/zustimmung", data={"aktion": "aus"})
+    assert conn_app.execute("select tracker_zustimmung_plan from school").fetchone()[0] is None

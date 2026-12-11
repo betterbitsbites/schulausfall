@@ -109,15 +109,18 @@ def vorschau(sid):
     s = _schule(sid)
     if not s["tracker_token_enc"]:
         return redirect(url_for("tracker.seite"))
-    m = tracker.meldung(get_db(), sid, heute())
-    tage = sorted({t["datum"] for k in m["klassen"] for t in k["tage"]})
-    stunden: dict[str, int] = {}
-    for k in m["klassen"]:
-        for t in k["tage"]:
-            for st in t["stunden"]:
-                stunden[st["status"]] = stunden.get(st["status"], 0) + 1
-    return render_template("tracker_vorschau.html", s=s, meldung=json.dumps(m, ensure_ascii=False, indent=2),
-                           klassen=len(m["klassen"]), tage=tage, stunden=stunden)
+    liste = tracker.meldungen(get_db(), sid, heute(), vorschau=True)
+    teile = []
+    for m in liste:
+        stunden: dict[str, int] = {}
+        for k in m["klassen"]:
+            for t in k["tage"]:
+                for st in t["stunden"]:
+                    stunden[st["status"]] = stunden.get(st["status"], 0) + 1
+        teile.append({"erfassung": m["erfassung"], "klassen": sum(1 for k in m["klassen"] if k["tage"]),
+                      "tage": sorted({t["datum"] for k in m["klassen"] for t in k["tage"]}), "stunden": stunden,
+                      "json": json.dumps(m, ensure_ascii=False, indent=2)})
+    return render_template("tracker_vorschau.html", s=s, teile=teile)
 
 
 @bp.post("/einstellungen/tracker/<int:sid>/zustimmung")
@@ -128,10 +131,11 @@ def zustimmung(sid):
     conn = get_db()
     with conn:
         if request.form.get("aktion") == "an" and s["tracker_token_enc"]:
-            conn.execute("update school set tracker_zustimmung=?, tracker_gestoppt=null where id=?",
-                         (datetime.now().isoformat(timespec="seconds"), sid))
+            jetzt = datetime.now().isoformat(timespec="seconds")
+            conn.execute("update school set tracker_zustimmung=?, tracker_zustimmung_plan=?, tracker_gestoppt=null "
+                         "where id=?", (jetzt, jetzt, sid))
         else:
-            conn.execute("update school set tracker_zustimmung=null where id=?", (sid,))
+            conn.execute("update school set tracker_zustimmung=null, tracker_zustimmung_plan=null where id=?", (sid,))
     return redirect(url_for("tracker.seite"))
 
 
