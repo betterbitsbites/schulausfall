@@ -151,13 +151,14 @@ def _klassenschluessel(name: str) -> str:
 
 
 def meldungen(conn, school_id: int, heute: date, vorschau: bool = False) -> list[dict]:
-    """Alle Meldungen einer Schule: vp (DSB) und plan (Lanis-Klassen mit Stundenplan).
+    """Alle Meldungen einer Schule: vp (DSB), plan (Lanis-Klassen mit Stundenplan) und manuell
+    (Stundenplan von Hand, Ausfälle angetippt).
 
     Lanis-Klassen bekommen die Schreibweise des Vertretungsplans (9a → 09a). Klassentage, die die
     plan-Meldung abdeckt, fehlen in der vp-Meldung, denn beim Tracker ersetzt je Instanz, Klasse und Tag
     die zuletzt angenommene Meldung die vorige; ihre vp-Einträge gehen stattdessen in den plan-Tag ein
     (ein Ausfall in einem Kurs, den der Stundenplan des Kindes nicht enthält, zählt so trotzdem).
-    plan nur mit eigener Zustimmung (`tracker_zustimmung_plan`), außer für die Vorschau."""
+    plan und manuell nur mit eigener Zustimmung (`tracker_zustimmung_plan`), außer für die Vorschau."""
     from . import meldung_plan
     s = conn.execute("select dsb_user, tracker_zustimmung_plan from school where id=?", (school_id,)).fetchone()
     vp = meldung(conn, school_id, heute) if s["dsb_user"] else None
@@ -166,28 +167,28 @@ def meldungen(conn, school_id: int, heute: date, vorschau: bool = False) -> list
         dsb = {_klassenschluessel(n): n for n in vp["klassenverzeichnis"]["klassen"]}
         namen = {k["name"]: dsb[_klassenschluessel(k["name"])]
                  for k in meldung_plan.plan_klassen(conn, school_id) if _klassenschluessel(k["name"]) in dsb}
-    plan = meldung_plan.meldung(conn, school_id, _von(heute), heute, namen)
-    plan["instanz"] = _instanz(conn, school_id)
-    plan = vertragsgemaess(plan)
-    if not (vorschau or s["tracker_zustimmung_plan"]):
-        plan["klassen"] = []
+    eigene = []
+    for erfassung in ("plan", "manuell"):
+        m = meldung_plan.meldung(conn, school_id, _von(heute), heute, namen, erfassung)
+        m["instanz"] = _instanz(conn, school_id)
+        if not (vorschau or s["tracker_zustimmung_plan"]):
+            m["klassen"] = []
+        eigene.append(vertragsgemaess(m))
     out = []
     if vp:
-        plan_tage = {(k["name"], t["datum"]): t for k in plan["klassen"] for t in k["tage"]}
+        tage = {(k["name"], t["datum"]): t for m in eigene for k in m["klassen"] for t in k["tage"]}
         for k in vp["klassen"]:
             bleiben = []
             for t in k["tage"]:
-                pt = plan_tage.get((k["name"], t["datum"]))
-                if pt is None:
+                et = tage.get((k["name"], t["datum"]))
+                if et is None:
                     bleiben.append(t)
                 else:
-                    pt["stunden"] += t["stunden"]
+                    et["stunden"] += t["stunden"]
             k["tage"] = bleiben
         out.append(vp)
-        plan = vertragsgemaess(plan)
-    if plan["klassen"]:
-        out.append(plan)
-    return out
+        eigene = [vertragsgemaess(m) for m in eigene]
+    return out + [m for m in eigene if m["klassen"]]
 
 
 def vertragsgemaess(m: dict) -> dict:

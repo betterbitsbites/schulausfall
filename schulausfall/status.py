@@ -21,6 +21,7 @@ class Lesson:
     quelle: Literal["vp", "manuell", "lanis", "lanis_kalender", ""] = ""
     vorab: bool = False
     art_ungeprueft: bool = False
+    ungemeldet: bool = False  # manuelle Klasse: nichts gemeldet -> gilt als stattgefunden
 
 
 def plan_version_for(conn, klasse_id: int, day: date):
@@ -45,7 +46,26 @@ def _tracking_start(conn, klasse) -> date | None:
         return date.fromisoformat(klasse["tracking_start"])
     first = conn.execute("select min(substr(fetched_at,1,10)) from vp_fetch where klasse_id=? and ok=1",
                          (klasse["id"],)).fetchone()[0]
-    return date.fromisoformat(first) if first else None
+    if first:
+        return date.fromisoformat(first)
+    angelegt = conn.execute("select min(substr(created_at,1,10)) from plan_version where klasse_id=?",
+                            (klasse["id"],)).fetchone()[0]  # manuelle Klasse: ab Anlage des Plans
+    return date.fromisoformat(angelegt) if angelegt else None
+
+
+MANUELL_SQL = """not exists (select 1 from vp_fetch f where f.klasse_id={k} and f.ok=1)
+    and not exists (select 1 from student s where s.klasse_id={k} and s.lanis_user is not null and s.lanis_user<>'')
+    and exists (select 1 from student s where s.klasse_id={k})"""
+
+
+def ist_manuell(conn, klasse_id: int) -> bool:
+    """Klasse ohne Lanis (kein Abruf, kein Kind mit Lanis-Zugang): Ausfälle werden von Hand gemeldet."""
+    return bool(conn.execute("select " + MANUELL_SQL.format(k="?"), (klasse_id,) * 3).fetchone()[0])
+
+
+def _schuljahr(d: date) -> str:
+    j = d.year if d.month >= 8 else d.year - 1
+    return f"{j}/{(j + 1) % 100:02d}"
 
 
 def _art_kategorie(conn, art: str) -> tuple[str, bool]:
@@ -74,7 +94,7 @@ def _covers(e, stunde: int) -> bool:
 
 def _context(conn, klasse_id: int) -> dict:
     klasse = conn.execute("select * from klasse where id=?", (klasse_id,)).fetchone()
-    return {"klasse": klasse, "start": _tracking_start(conn, klasse),
+    return {"klasse": klasse, "start": _tracking_start(conn, klasse), "manuell": ist_manuell(conn, klasse_id),
             "bl": conn.execute("select bundesland from school where id=?", (klasse["school_id"],)).fetchone()[0],
             "aliases": {r["kurs_norm"]: r["fach_key"] for r in conn.execute(
                 "select kurs_norm, fach_key from course_alias where school_id=?", (klasse["school_id"],))}}
@@ -169,7 +189,8 @@ def day_lessons(conn, klasse_id: int, day: date, student_id: int | None = None, 
             if vertretung is None and (kategorie == "vertretung" or _anderer_lehrer(vp_hit)):
                 vertretung = vp_hit
         if lesson.status == "unbekannt":
-            m_aus = next((m for m in manual if m["art"] == "ausfall" and _covers(m, stunde)), None)
+            m_aus = next((m for m in manual if m["art"] == "ausfall" and _covers(m, stunde)
+                          and m["kurs"] in (None, kurs)), None)
             m_fehlt = next((m for m in manual if m["art"] == "fehlt" and _covers(m, stunde)), None)
             if m_aus is not None:
                 lesson.status, lesson.grund = "ausgefallen", m_aus["grund"]
@@ -185,6 +206,8 @@ def day_lessons(conn, klasse_id: int, day: date, student_id: int | None = None, 
                 lesson.status, lesson.grund, lesson.quelle = "vertretung", grund, "vp"
             elif relative is not None:
                 lesson.status = "stattgefunden"
+            elif ctx["manuell"] and day <= date.today() and _schuljahr(day) == klasse["schuljahr"]:
+                lesson.status, lesson.ungemeldet = "stattgefunden", True
         out.append(lesson)
     return out
 

@@ -3,6 +3,10 @@
 {% block content %}
 <h1>Stundenplan {{ klasse.name }}</h1>
 <form method="post" action="{{ url_for('plan.plan_import', kid=klasse.id) }}"><button>Aus Lanis importieren</button></form>
+<form method="post" action="{{ url_for('plan.plan_neu', kid=klasse.id) }}" class="card inline">
+  <label>Gültig ab <input type="date" name="gueltig_ab" required></label> <button>Stundenplan von Hand anlegen</button>
+  <span class="muted">Ohne Lanis: Plan einmal eintragen, dann in der Tagesansicht ausgefallene Fächer antippen.</span>
+</form>
 <div class="card">
   <h2>Versionen</h2>
   {% if versions %}<ul>{% for v in versions %}

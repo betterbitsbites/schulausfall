@@ -92,10 +92,21 @@ Gesendet werden die letzten 14 Tage (spätere Korrekturen kommen so mit): die Sc
 Kreis, Schulform) und je Klasse nur Klasse, Stufe, Tag, Stunde, Fach und Kategorie, nie Personen, Räume
 oder Texte. Öffentlich gezählt wird erst, wenn der Betreiber die Anmeldung freigibt. Lehnt der
 Tracker das Token ab oder sperrt die Anmeldung, hört das Senden auf und die Seite zeigt den Grund.
-Gemeldet werden zwei Arten: der Vertretungsplan aus DSBmobile für die ganze Schule (`vp`, nur
-Abweichungen) und Lanis-Klassen mit Stundenplan (`plan`, jede Stunde mit Status). Ein Tag einer
+Gemeldet werden drei Arten: der Vertretungsplan aus DSBmobile für die ganze Schule (`vp`, nur
+Abweichungen), Lanis-Klassen mit Stundenplan (`plan`, jede Stunde mit Status) und Klassen ohne Lanis
+mit Stundenplan von Hand (`manuell`, siehe unten). Ein Tag einer
 Lanis-Klasse geht nur ein, wenn für ihn der Vertretungsplan abgerufen wurde. Hat eine Schule beides,
 zählt für eine Lanis-Klasse an diesem Tag nur die genauere `plan`-Meldung.
+
+## Ohne Lanis: Ausfälle von Hand melden
+
+Für eine Klasse ohne Lanis-Zugang: unter **Stundenplan** der Klasse **Stundenplan von Hand anlegen**
+und die Stunden einmal eintragen. Danach in der Tagesansicht auf ein Fach tippen, wenn es ausgefallen
+ist (nochmal tippen nimmt es zurück). Es fällt nur dieser Kurs aus, parallele Kurse derselben Stunde
+nicht. Was nicht angetippt wird, gilt als stattgefunden („nicht gemeldet“), denn niemand meldet
+jeden Tag ohne Ausfall. Erfasst wird ab „Tracking ab“ der Klasse, sonst ab Anlage des Plans, nur bis heute und nur im
+Schuljahr der Klasse; eine Klasse ohne Kind meldet nichts. Bewegliche Ferientage und andere
+schulfreie Tage unter **Ferien** von Hand eintragen, sonst zählen sie als Schultage ohne Ausfall.
 
 ## Home Assistant
 

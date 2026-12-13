@@ -312,3 +312,16 @@ def test_plan_nur_mit_eigener_zustimmung(conn, schule, key_file):
     _lanis_klasse(conn)
     assert [m["erfassung"] for m in tracker.meldungen(conn, 1, HEUTE)] == ["vp"]
     assert [m["erfassung"] for m in tracker.meldungen(conn, 1, HEUTE, vorschau=True)] == ["vp", "plan"]
+
+
+def test_meldungen_manuell(conn, schule, key_file):
+    conn.execute("update school set dsb_user=null, dsb_password_enc=null")
+    angemeldet(conn, key_file)
+    conn.execute("insert into klasse(id,school_id,name,tracking_start) values (6,1,'05b','2026-12-01')")
+    conn.execute("insert into student(id,name,klasse_id) values (6,'Kind',6)")
+    conn.execute("insert into plan_version(id,klasse_id,gueltig_ab,quelle) values (6,6,'2026-12-01','manuell')")
+    conn.execute("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (6,4,1,'M')")
+    conn.commit()
+    (m,) = tracker.meldungen(conn, 1, HEUTE)
+    assert m["erfassung"] == "manuell" and m["instanz"] == "tr-1"
+    assert [t["datum"] for t in m["klassen"][0]["tage"]] == ["2026-12-04", "2026-12-11"]

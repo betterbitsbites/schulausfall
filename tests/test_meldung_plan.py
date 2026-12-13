@@ -11,6 +11,7 @@ MI, DO, FR, SA = date(2026, 12, 9), date(2026, 12, 10), date(2026, 12, 11), date
 def c(conn):
     conn.execute("insert into school(id,name,lanis_school_id,schulform,kreis) values (1,'Musterschule','9999','Gymnasium','06999')")
     conn.execute("insert into klasse(id,school_id,name,tracking_start) values (1,1,'09a','2026-12-01')")
+    conn.execute("insert into student(id,name,klasse_id,lanis_user) values (1,'Kind',1,'k')")
     conn.execute("insert into plan_version(id,klasse_id,gueltig_ab) values (1,1,'2026-12-01')")
     conn.executemany("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (1,?,?,?)",
                      [(3, 3, "BIO_BILI"), (3, 3, "BIO"), (3, 4, "M"), (3, 5, "E"), (3, 6, "D"), (4, 1, "CH")])

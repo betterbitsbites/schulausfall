@@ -160,3 +160,39 @@ def eintrag_loeschen(eid):
         conn.execute("delete from manual_entry where id=? and quelle<>'lanis'", (eid,))  # kommt aus Lanis-Kalender
     ziel = request.form.get("zurueck", "/")
     return redirect(ziel if ziel.startswith("/") and not ziel.startswith("//") and "\\" not in ziel else "/")
+
+
+TIPP_GRUND = "Ausfall (gemeldet)"
+
+
+@bp.post("/tag/<ziel>/<datum>/tippen")
+@login_required("eltern")
+def tippen(ziel, datum):
+    """Tipp auf ein Fach: dieser Kurs fällt in dieser Stunde aus; erneuter Tipp nimmt es zurück.
+    Gilt immer für die Klasse (Klassendaten), auch aus der Schülersicht."""
+    from .api import gleiche_herkunft
+    if not gleiche_herkunft():
+        abort(403)
+    z = resolve_ziel(ziel)
+    try:
+        day = date.fromisoformat(datum)
+        stunde = int(request.form["stunde"])
+    except (KeyError, ValueError):
+        abort(400)
+    kurs = request.form.get("kurs", "")
+    conn = get_db()
+    if not any(l.stunde == stunde and l.kurs == kurs for l in day_lessons(conn, z["klasse_id"], day)):
+        abort(400)
+    d = day.isoformat()
+    with conn:
+        alt = conn.execute("""select id from manual_entry where scope='klasse' and klasse_id=? and datum_von=?
+                              and datum_bis=? and stunde_von=? and stunde_bis=? and kurs=? and quelle='manuell'""",
+                           (z["klasse_id"], d, d, stunde, stunde, kurs)).fetchone()
+        if alt:
+            conn.execute("delete from manual_entry where id=?", (alt["id"],))
+        else:
+            conn.execute("""insert into manual_entry(scope, klasse_id, datum_von, datum_bis, stunde_von, stunde_bis,
+                            kurs, art, grund, created_at) values ('klasse',?,?,?,?,?,?,'ausfall',?,?)""",
+                         (z["klasse_id"], d, d, stunde, stunde, kurs, TIPP_GRUND,
+                          datetime.now().isoformat(timespec="seconds")))
+    return redirect(url_for("kalender.tag", ziel=z["ziel"], datum=d))

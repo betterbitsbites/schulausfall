@@ -12,7 +12,7 @@ _fid = [0]
 def c(conn):
     conn.execute("insert into school(id,name,lanis_school_id) values (1,'S','1')")
     conn.execute("insert into klasse(id,school_id,name,tracking_start) values (1,1,'09a','2026-12-01')")
-    conn.execute("insert into student(id,name,klasse_id) values (1,'A',1)")
+    conn.execute("insert into student(id,name,klasse_id,lanis_user) values (1,'A',1,'a')")
     conn.execute("insert into plan_version(id,klasse_id,gueltig_ab) values (1,1,'2026-12-04')")
     entries = [(3, 3, "BIO_BILI"), (3, 4, "BIO_BILI"), (3, 3, "BIO"), (3, 4, "BIO"), (2, 5, "POWI_ BILI"), (4, 1, "CH")]
     conn.executemany("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (1,?,?,?)", entries)

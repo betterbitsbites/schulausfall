@@ -5,7 +5,7 @@ ganztägiger Eintrag); sonst gilt er als nicht erfasst."""
 from datetime import date, timedelta
 
 from .dsb import FAECHER, schuljahr, stufe
-from .status import Lesson, _context, day_lessons
+from .status import MANUELL_SQL, Lesson, _context, day_lessons
 
 BETREUUNG = ("betreuung", "aufsicht")
 KEIN_AUSFALL = ("raum", "verleg", "tausch", "vorzieh", "klausur")
@@ -38,7 +38,8 @@ def status_v2(l: Lesson) -> str | None:
 
 
 def plan_klassen(conn, school_id: int):
-    return conn.execute("""select id, name from klasse k where school_id=?
+    """Klassen mit Stundenplan; `manuell` = nie ein Vertretungsplan abgerufen (Ausfälle von Hand gemeldet)."""
+    return conn.execute(f"""select id, name, {MANUELL_SQL.format(k="k.id")} as manuell from klasse k where school_id=?
                            and exists (select 1 from plan_version v where v.klasse_id=k.id) order by name""",
                         (school_id,)).fetchall()
 
@@ -61,14 +62,18 @@ def klassen_tage(conn, klasse_id: int, von: date, bis: date) -> dict[str, list[d
     return out
 
 
-def meldung(conn, school_id: int, von: date, bis: date, namen: dict[str, str] | None = None) -> dict:
-    """`namen` bildet Lanis-Klassennamen auf die Schreibweise des Vertretungsplans ab (z. B. 9a → 09a)."""
+def meldung(conn, school_id: int, von: date, bis: date, namen: dict[str, str] | None = None,
+            erfassung: str = "plan") -> dict:
+    """Meldung `plan` (Klassen mit Lanis-Vertretungsplan) oder `manuell` (Ausfälle von Hand; nicht Gemeldetes
+    zählt als stattgefunden). `namen` bildet Klassennamen auf die Schreibweise des DSB-Plans ab (9a → 09a)."""
     from .tracker import schule_v2
     s = conn.execute("select * from school where id=?", (school_id,)).fetchone()
     inst = conn.execute("select value from setting where key='instance_id'").fetchone()
     jahr = schuljahr(von)
     klassen = []
     for k in plan_klassen(conn, school_id):
+        if bool(k["manuell"]) != (erfassung == "manuell"):
+            continue
         tage = {d: st for d, st in klassen_tage(conn, k["id"], von, bis).items()
                 if schuljahr(date.fromisoformat(d)) == jahr}
         if not tage:
@@ -76,5 +81,5 @@ def meldung(conn, school_id: int, von: date, bis: date, namen: dict[str, str] | 
         name = (namen or {}).get(k["name"], k["name"])
         klassen.append({"name": name, "stufe": stufe(name), "schuljahr": jahr,
                         "tage": [{"datum": d, "stunden": st} for d, st in sorted(tage.items())]})
-    return {"schema": 2, "instanz": inst[0] if inst else None, "erfassung": "plan",
+    return {"schema": 2, "instanz": inst[0] if inst else None, "erfassung": erfassung,
             "schule": schule_v2(s), "klassen": klassen}

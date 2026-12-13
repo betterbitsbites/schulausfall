@@ -78,6 +78,24 @@ def plan(kid):
                            grid=grid, tage=TAGE)
 
 
+@bp.post("/plan/<int:kid>/neu")
+@login_required("eltern")
+def plan_neu(kid):
+    """Leeren Stundenplan von Hand anlegen (für Klassen ohne Lanis); danach Einträge hinzufügen."""
+    from .api import gleiche_herkunft
+    if not gleiche_herkunft():
+        abort(403)
+    conn = get_db()
+    _klasse(conn, kid)
+    try:
+        ab = date.fromisoformat(request.form.get("gueltig_ab", ""))
+    except ValueError:
+        abort(400)
+    alt = conn.execute("select id from plan_version where klasse_id=? and gueltig_ab=?", (kid, ab.isoformat())).fetchone()
+    vid = alt["id"] if alt else save_version(conn, kid, ab, [], "manuell")  # vorhandenen Plan nie leeren
+    return redirect(url_for("plan.plan_version", vid=vid))
+
+
 @bp.post("/plan/<int:kid>/import")
 @login_required("eltern")
 def plan_import(kid):
