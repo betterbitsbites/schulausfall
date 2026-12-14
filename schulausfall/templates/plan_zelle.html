@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ tag }}, {{ st }}. Stunde</h1>
+<p><a href="{{ zurueck }}">← zurück</a></p>
+{% if eintraege %}<div class="card"><ul class="liste">
+  {% for e in eintraege %}<li>{{ e.kurs }}{% if e.raum %} <span class="muted">{{ e.raum }}</span>{% endif %}
+    <form method="post" action="{{ aktion }}" class="inline"><input type="hidden" name="wt" value="{{ wt }}">
+      <input type="hidden" name="st" value="{{ st }}"><input type="hidden" name="entry_id" value="{{ e.id }}">
+      <button class="link" title="entfernen">× entfernen</button></form></li>{% endfor %}
+</ul></div>{% endif %}
+<form method="post" action="{{ aktion }}" class="faecherwahl">
+  <input type="hidden" name="wt" value="{{ wt }}"><input type="hidden" name="st" value="{{ st }}">
+  {% for key, name in faecher.items() %}<button name="fach" value="{{ key }}">{{ name }}</button>{% endfor %}
+  <button name="fach" value="" class="hell">Kein Unterricht</button>
+</form>
+<form method="post" action="{{ aktion }}" class="card inline">
+  <input type="hidden" name="wt" value="{{ wt }}"><input type="hidden" name="st" value="{{ st }}">
+  <label>Weiteren Kurs in dieser Stunde (z. B. WPU Theater) <input name="kurs" maxlength="40" required></label>
+  <button>Hinzufügen</button>
+</form>
+{% endblock %}

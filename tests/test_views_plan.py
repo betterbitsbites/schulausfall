@@ -193,3 +193,25 @@ def test_belegung_shows_teacher_codes(eltern, conn_app, base_data):
                                                   PlanEntryData(0, 1, "M", "B203", "Saf", "")], "lanis")
     html = eltern.get("/belegung/9").get_data(as_text=True)
     assert "BIO_BILI <span class=\"muted\">(Ber)</span>" in html and "M <span class=\"muted\">(Saf)</span>" in html
+
+
+def test_zelle_antippen_ohne_neue_version(eltern, ready):
+    _import(eltern)
+    vid = ready.execute("select id from plan_version").fetchone()[0]
+    html = eltern.get(f"/plan/version/{vid}").get_data(as_text=True)
+    assert f"/plan/version/{vid}/zelle?wt=0&amp;st=1" in html
+    assert "Mathematik" in eltern.get(f"/plan/version/{vid}/zelle?wt=0&st=1").get_data(as_text=True)
+    r = eltern.post(f"/plan/version/{vid}/zelle", data={"wt": "0", "st": "1", "fach": "musik"})
+    assert r.headers["Location"].endswith(f"/plan/version/{vid}")
+    rows = ready.execute("select kurs from plan_entry where plan_version_id=? and wochentag=0 and stunde=1", (vid,)).fetchall()
+    assert [r[0] for r in rows] == ["Musik"]
+    assert ready.execute("select quelle from plan_version").fetchone()[0] == "manuell"
+    assert ready.execute("select count(*) from plan_version").fetchone()[0] == 1
+    eltern.post(f"/plan/version/{vid}/zelle", data={"wt": "0", "st": "1", "kurs": "WPU Theater"})
+    assert ready.execute("select count(*) from plan_entry where plan_version_id=? and wochentag=0 and stunde=1",
+                         (vid,)).fetchone()[0] == 2
+    eltern.post(f"/plan/version/{vid}/zelle", data={"wt": "0", "st": "1", "fach": ""})
+    assert ready.execute("select count(*) from plan_entry where plan_version_id=? and wochentag=0 and stunde=1",
+                         (vid,)).fetchone()[0] == 0
+    assert eltern.post(f"/plan/version/{vid}/zelle", data={"wt": "5", "st": "1", "fach": "musik"}).status_code == 400
+    assert eltern.post(f"/plan/version/{vid}/zelle", data={"wt": "0", "st": "1", "fach": "quatsch"}).status_code == 400

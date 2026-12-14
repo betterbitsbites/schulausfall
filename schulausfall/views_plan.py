@@ -213,6 +213,67 @@ def plan_version(vid):
                            grid=grid, tage=TAGE)
 
 
+def zelle_setzen(conn, vid: int, wt: int, st: int, fach: str | None = None, kurs: str = "") -> None:
+    """Eine Stunde von Hand ändern, ohne neue Version: `fach` ersetzt die Stunde ("" = kein Unterricht),
+    `kurs` fügt einen weiteren (parallelen) Kurs hinzu. Die Version gilt danach als von Hand bearbeitet."""
+    school_id = conn.execute("select k.school_id from plan_version v join klasse k on k.id=v.klasse_id where v.id=?",
+                             (vid,)).fetchone()[0]
+    with conn:
+        conn.execute("update plan_version set quelle='manuell' where id=?", (vid,))
+        if fach is not None:
+            conn.execute("delete from plan_entry where plan_version_id=? and wochentag=? and stunde=?", (vid, wt, st))
+            if fach:
+                kurs = FAECHER[fach]
+        if kurs:
+            conn.execute("insert into plan_entry(plan_version_id, wochentag, stunde, kurs) values (?,?,?,?)",
+                         (vid, wt, st, kurs))
+            if fach:
+                conn.execute("""insert into course_alias(school_id, kurs_norm, fach_key, bilingual) values (?,?,?,0)
+                                on conflict(school_id, kurs_norm) do update set fach_key=excluded.fach_key""",
+                             (school_id, norm_kurs(kurs), fach))
+            else:
+                f, bili = vorschlag(kurs)
+                conn.execute("insert or ignore into course_alias values (?,?,?,?)", (school_id, norm_kurs(kurs), f, int(bili)))
+
+
+def zelle_aus(src) -> tuple[int, int]:
+    try:
+        wt, st = int(src.get("wt", "")), int(src.get("st", ""))
+    except ValueError:
+        abort(400)
+    if not (0 <= wt <= 4 and 1 <= st <= 12):
+        abort(400)
+    return wt, st
+
+
+@bp.route("/plan/version/<int:vid>/zelle", methods=["GET", "POST"])
+@login_required("eltern")
+def plan_zelle(vid):
+    from .api import gleiche_herkunft
+    conn = get_db()
+    v = conn.execute("select * from plan_version where id=?", (vid,)).fetchone() or abort(404)
+    src = request.form if request.method == "POST" else request.args
+    wt, st = zelle_aus(src)
+    if request.method == "POST":
+        if not gleiche_herkunft():
+            abort(403)
+        fach = request.form.get("fach")
+        if fach and fach not in FAECHER:
+            abort(400)
+        if "entry_id" in request.form:
+            with conn:
+                conn.execute("update plan_version set quelle='manuell' where id=?", (vid,))
+                conn.execute("delete from plan_entry where id=? and plan_version_id=?",
+                             (request.form.get("entry_id", type=int), vid))
+            return redirect(url_for("plan.plan_zelle", vid=vid, wt=wt, st=st))
+        zelle_setzen(conn, vid, wt, st, fach, request.form.get("kurs", "").strip()[:40])
+        return redirect(url_for("plan.plan_version", vid=vid))
+    eintraege = conn.execute("""select * from plan_entry where plan_version_id=? and wochentag=? and stunde=?
+                                order by kurs""", (vid, wt, st)).fetchall()
+    return render_template("plan_zelle.html", v=v, wt=wt, st=st, tag=TAGE[wt], faecher=FAECHER, eintraege=eintraege,
+                           aktion=url_for("plan.plan_zelle", vid=vid), zurueck=url_for("plan.plan_version", vid=vid))
+
+
 @bp.route("/faecher/<int:school_id>", methods=["GET", "POST"])
 @login_required("eltern")
 def faecher(school_id):

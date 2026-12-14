@@ -259,42 +259,22 @@ def angaben_offen(conn) -> bool:
     return row is not None
 
 
-def _zelle(src) -> tuple[int, int]:
-    try:
-        wt, st = int(src.get("wt", "")), int(src.get("st", ""))
-    except ValueError:
-        abort(400)
-    if not (0 <= wt <= 4 and 1 <= st <= 12):
-        abort(400)
-    return wt, st
-
-
 @bp.route("/start/fach", methods=["GET", "POST"])
 @login_required("eltern")
 def start_fach():
-    from .faecher import FAECHER, norm_kurs
-    from .views_plan import TAGE
+    from .faecher import FAECHER
+    from .views_plan import TAGE, zelle_aus, zelle_setzen
     conn = get_db()
     kid = _start_klasse(conn)
     if request.method == "GET":
-        wt, st = _zelle(request.args)
+        wt, st = zelle_aus(request.args)
         return render_template("start_fach.html", wt=wt, st=st, tag=TAGE[wt], faecher=FAECHER)
     _herkunft()
-    wt, st = _zelle(request.form)
+    wt, st = zelle_aus(request.form)
     fach = request.form.get("fach", "")
     if fach and fach not in FAECHER:
         abort(400)
-    vid = _version(conn, kid)
-    school_id = conn.execute("select school_id from klasse where id=?", (kid,)).fetchone()[0]
-    with conn:
-        conn.execute("delete from plan_entry where plan_version_id=? and wochentag=? and stunde=?", (vid, wt, st))
-        if fach:
-            kurs = FAECHER[fach]
-            conn.execute("insert into plan_entry(plan_version_id, wochentag, stunde, kurs) values (?,?,?,?)",
-                         (vid, wt, st, kurs))
-            conn.execute("""insert into course_alias(school_id, kurs_norm, fach_key, bilingual) values (?,?,?,0)
-                            on conflict(school_id, kurs_norm) do update set fach_key=excluded.fach_key""",
-                         (school_id, norm_kurs(kurs), fach))
+    zelle_setzen(conn, _version(conn, kid), wt, st, fach)
     return redirect(url_for("einrichten.erststart"))
 
 

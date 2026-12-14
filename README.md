@@ -64,7 +64,8 @@ Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
 ## Stundenplan, Kalender, Status
 
 - **Stundenplan:** wird aus Lanis übernommen (Gesamtplan der Klasse, mit „gültig ab“); von Hand bearbeitete
-  Versionen bleiben unangetastet. Alte Tage werden mit dem damals gültigen Plan ausgewertet.
+  Versionen bleiben unangetastet. Ändern: Stunde antippen, Fach wählen (oder weiteren Kurs, „Kein Unterricht“) –
+  gilt für die ganze Version; für einen Wechsel ab einem Datum eine neue Version anlegen. Alte Tage werden mit dem damals gültigen Plan ausgewertet.
 - **Belegung:** je Schüler in Zeitfenstern mit mehreren Kursen (WU, WPU, BILI, Religion/Ethik) den Kurs wählen.
 - **Status je Stunde:** stattgefunden · mit Vertretung · ausgefallen · gefehlt · unbekannt.
   Quote = ausgefallen ÷ (geplant − unbekannt); Vertretung zählt als stattgefunden.
