@@ -108,6 +108,10 @@ jeden Tag ohne Ausfall. Erfasst wird ab „Tracking ab“ der Klasse, sonst ab A
 Schuljahr der Klasse; eine Klasse ohne Kind meldet nichts. Bewegliche Ferientage und andere
 schulfreie Tage unter **Ferien** von Hand eintragen, sonst zählen sie als Schultage ohne Ausfall.
 
+## Weiterentwicklung
+
+Wünsche und offene Punkte: [docs/wuensche.md](docs/wuensche.md).
+
 ## Home Assistant
 
 Ansicht im Dashboard, Sensor „Ausfälle morgen“ und Push-Nachricht bei Änderungen:

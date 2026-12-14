@@ -97,3 +97,14 @@ def test_vorlaeufiger_plan_fuer_vergangenen_tag_fehlt(c):
     vp(c, DO, relative="morgen")
     vp(c, FR, relative="morgen")
     assert list(stunden(meldung_plan.meldung(c, 1, DO, FR))) == [FR.isoformat()]
+
+
+def test_kategorie_unabhaengig_von_anzeige_einstellung(c):
+    """„Vertretung zählt als Ausfall“ in den Vertretungsarten ändert nur die Anzeige, nicht die Meldung."""
+    c.execute("update art_mapping set kategorie='ausfall' where art='Vertretung'")
+    c.execute("update art_mapping set kategorie='ausfall' where art='Raumänderung'")
+    c.execute("update art_mapping set kategorie='vertretung' where art='Entfall'")
+    c.commit()
+    vp(c, DO, [(3, 3, "BIO_BILI", "Entfall"), (4, 4, "M", "Vertretung"), (6, 6, "D", "Raumänderung")])
+    s = stunden(meldung_plan.meldung(c, 1, DO, DO))[DO.isoformat()]
+    assert {(3, "biologie", "ausfall"), (4, "mathematik", "ausfall_vertretung"), (6, "deutsch", "stattgefunden")} <= s

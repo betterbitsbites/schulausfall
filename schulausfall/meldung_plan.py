@@ -19,6 +19,24 @@ def fach_v2(fach_key: str) -> str:
     return f if f in FAECHER else "sonstiges"
 
 
+VERTRETUNG = ("vertretung", "statt-vertretung", "sondereinsatz")
+AUSFALL = ("entfall", "fällt aus", "faellt aus", "ausfall", "freisetzung", "eigenverantwort", "eva", "aufgaben")
+
+
+def _aus_art(g: str) -> str | None:
+    """Kategorie aus der Art des Vertretungsplans, unabhängig von der Anzeige-Einstellung der Vertretungsarten
+    (dort darf z. B. „Vertretung“ als Ausfall zählen; gemeldet wird trotzdem ausfall_vertretung)."""
+    if any(b in g for b in BETREUUNG):
+        return "ausfall_betreuung"
+    if g.startswith(KEIN_AUSFALL):
+        return "ausfall_vertretung" if "(vertreter" in g else "stattgefunden"
+    if g.startswith(VERTRETUNG):
+        return "ausfall_vertretung"
+    if g.startswith(AUSFALL):
+        return "ausfall"
+    return None
+
+
 def status_v2(l: Lesson) -> str | None:
     """Status der Instanz → Kategorie des Meldeformats; None = unbekannt."""
     if l.status in ("stattgefunden", "gefehlt"):
@@ -27,14 +45,12 @@ def status_v2(l: Lesson) -> str | None:
         return None
     if l.art_ungeprueft:
         return "unklar"
-    g = l.grund.lower()
+    g = l.grund.lower().strip()
+    if l.quelle == "vp" and (k := _aus_art(g)):
+        return k
     if l.status == "ausgefallen":
         return "ausfall_betreuung" if any(b in g for b in BETREUUNG) else "ausfall"
-    if "(vertreter" not in g and g.startswith(KEIN_AUSFALL):
-        return "stattgefunden"  # Raumänderung, Verlegung … ohne andere Lehrkraft
-    if any(b in g for b in BETREUUNG):
-        return "ausfall_betreuung"
-    return "ausfall_vertretung"
+    return "ausfall_betreuung" if any(b in g for b in BETREUUNG) else "ausfall_vertretung"
 
 
 def plan_klassen(conn, school_id: int):
