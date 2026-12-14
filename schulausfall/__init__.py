@@ -21,7 +21,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     conn.close()
     app.teardown_appcontext(db.close_db)
     cli.register(app)
-    from . import api, auth, public, views_dsb, views_faecher, views_kalender, views_stats, views_plan, views_tracker, web
+    from . import api, auth, public, views_dsb, views_faecher, views_kalender, views_stats, views_plan, views_einrichten, views_tracker, web
     app.register_blueprint(auth.bp)
     app.register_blueprint(web.bp)
     app.register_blueprint(views_plan.bp)
@@ -32,6 +32,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(public.bp)
     app.register_blueprint(views_dsb.bp)
     app.register_blueprint(views_tracker.bp)
+    app.register_blueprint(views_einrichten.bp)
     app.add_template_filter(_datum, "datum")
     try:
         from importlib.metadata import version
@@ -43,15 +44,19 @@ def create_app(overrides: dict | None = None) -> Flask:
     @app.context_processor
     def _ungeprueft():
         from flask import g
-        if getattr(g, "user", None) is None or g.user["role"] != "eltern":
-            return {"n_ungeprueft": 0, "zuordnung_offen": False, "dsb_schulen": []}
-        from .unterricht import zuordnung_offen
+        from . import navigation
+        if getattr(g, "user", None) is None:
+            return {"n_ungeprueft": 0, "zuordnung_offen": False, "menue": [], "einrichten_hinweis": False}
         conn = db.get_db()
+        if g.user["role"] != "eltern":
+            return {"n_ungeprueft": 0, "zuordnung_offen": False, "menue": navigation.menue(conn, g.user),
+                    "einrichten_hinweis": False}
+        from .unterricht import zuordnung_offen
         offen = any(zuordnung_offen(conn, r[0]) for r in conn.execute(
             "select distinct student_id from lanis_kurs where aktiv=1"))
         return {"n_ungeprueft": conn.execute("select count(*) from art_mapping where geprueft=0").fetchone()[0],
                 "zuordnung_offen": offen,
-                "dsb_schulen": conn.execute("select id, name from school where dsb_user is not null order by name").fetchall()}
+                "menue": navigation.menue(conn, g.user), "einrichten_hinweis": navigation.einrichten_hinweis(conn)}
     from .unterricht_parser import anwesenheit_text
     app.add_template_filter(anwesenheit_text, "anwesenheit")
     maske = PanelTokenMaske()

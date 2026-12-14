@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Willkommen</h1>
+<p>In einer Minute geht es los: Konto anlegen, dann den Stundenplan antippen.</p>
+{% if fehler %}<p class="error">{{ fehler }}</p>{% endif %}
+<form method="post" class="card">
+  <label>E-Mail <input name="email" type="email" value="{{ email or '' }}" autocomplete="email" required autofocus></label>
+  <label>Passwort (mindestens 8 Zeichen) <input name="passwort" type="password" autocomplete="new-password" minlength="8" required></label>
+  <label>Passwort wiederholen <input name="passwort2" type="password" autocomplete="new-password" minlength="8" required></label>
+  <button>Los geht's</button>
+</form>
+{% endblock %}

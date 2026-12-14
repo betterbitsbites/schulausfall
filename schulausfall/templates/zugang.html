@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+{% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand'} %}
+<p><a href="{{ url_for('einrichten.start') }}">← Einrichten</a></p>
+<h1>{{ arten[z.art] }} · {{ z.schule }} <span class="muted">{{ z.titel }}</span></h1>
+<div class="card"><ul class="liste">{% for text, url in links %}<li><a href="{{ url }}">{{ text }}</a></li>{% endfor %}</ul></div>
+{% if zeiten %}
+<div class="card">
+  <h2>Abrufzeiten</h2>
+  <p class="muted">Leer = Standard aus <a href="/einstellungen/abrufe">Einstellungen → Abrufzeiten</a>.
+    Format z. B. <code>mo-fr 06:30-07:30/30; so-do 19:00-19:00/5</code>.</p>
+  {% if zeiten_fehler %}<p class="error">{{ zeiten_fehler }}</p>{% endif %}
+  <form method="post" action="{{ url_for('einrichten.abrufzeiten_speichern', art=z.art, oid=z.id) }}">
+    {% for t in zeiten %}<label>{{ t.text }}
+      <input name="{{ t.name }}" value="{{ t.eigen }}" placeholder="Standard: {{ t.standard }}"></label>{% endfor %}
+    <button>Speichern</button>
+  </form>
+</div>
+{% endif %}
+{% if z.art != 'manuell' %}
+<div class="card">
+  <h2>Protokoll</h2>
+  <form method="post" action="{{ url_for('einrichten.jetzt_abrufen', art=z.art, oid=z.id) }}"><button>Jetzt abrufen</button></form>
+  <div class="scroll"><table><tbody>
+  {% for p in protokoll %}<tr class="{{ '' if p.ok else 'fail' }}"><td>{{ p.zeit | replace('T', ' ') }}</td>
+    <td>{{ 'ok' if p.ok else 'Fehler' }}{% if p.same_as_fetch_id %} (unverändert){% endif %}</td><td>{{ p.fehler or '' }}</td></tr>
+  {% else %}<tr><td class="muted">Noch keine Abrufe.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+{% endblock %}

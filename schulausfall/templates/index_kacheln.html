@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Übersicht</h1>
+<div class="kacheln">
+{% for k in kacheln %}
+  <a class="kachel{% if k.zahlen and (k.zahlen[0] or k.zahlen[1]) %} rot{% endif %}" href="{{ k.links[0][1] }}">
+    <strong>{{ k.titel }}</strong> <span class="muted">{{ k.zusatz }}</span>
+    {% if k.zahlen %}<span>heute {{ k.zahlen[0] }} Ausfall{% if k.zahlen[0] != 1 %}e{% endif %},
+      {{ tage[1] | datum }} {{ k.zahlen[1] }}</span>
+    {% else %}<span>Vertretungsplan der Schule</span>{% endif %}
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

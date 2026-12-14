@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
+{% if angaben_offen %}<p class="card">Noch ein paar Angaben zu Kind, Klasse und Schule?
+  <a class="button" href="{{ url_for('einrichten.start_angaben') }}">Jetzt ergänzen</a>
+  · <a href="{{ url_for('einrichten.erststart') }}">Stundenplan</a></p>{% endif %}
 {% for s, tage, offen in schueler %}
 <section>
   <h1>{{ s.name }} <span class="muted">{{ s.klasse }}</span></h1>
@@ -11,7 +14,7 @@
     <h2><a href="{{ url_for('kalender.tag', ziel='s' ~ s.id, datum=day.isoformat()) }}">{{ day | datum }}</a>
       {% if loop.first %}<span class="badge">heute</span>{% else %}<span class="badge">nächster Schultag</span>{% endif %}</h2>
     {% if lessons %}
-    <table><tbody>
+    <table class="stunden"><tbody>
       {% for l in lessons %}<tr class="st-{{ l.status }}"><td>{{ l.stunde }}</td><td>{{ faecher.get(l.fach_key, l.kurs) }}</td>
         <td>{{ l.status }}{% if l.vorab %} <span class="muted">(Vorabstand)</span>{% endif %}</td><td>{{ l.grund }}</td></tr>{% endfor %}
     </tbody></table>

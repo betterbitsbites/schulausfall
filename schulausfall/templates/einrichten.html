@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Einrichten</h1>
+<div class="card">
+  <h2>Zugänge</h2>
+  {% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand'} %}
+  <ul class="liste">
+  {% for z in zugaenge %}
+    <li><a href="{{ url_for('einrichten.zugang', art=z.art, oid=z.id) }}"><strong>{{ arten[z.art] }}</strong> · {{ z.schule }} · {{ z.titel }}</a>
+      {% if not z.aktiv %}<span class="muted">· Abruf aus</span>{% endif %}
+      {% if z.letzter %}<span class="{{ '' if z.letzter.ok else 'error' }}">· {{ 'ok' if z.letzter.ok else 'Fehler' }} {{ z.letzter.zeit | replace('T', ' ') }}{% if not z.letzter.ok and z.letzter.fehler %}: {{ z.letzter.fehler }}{% endif %}</span>{% endif %}
+    </li>
+  {% else %}<li class="muted">Noch kein Zugang.</li>{% endfor %}
+  </ul>
+  <h3>Zugang hinzufügen</h3>
+  <p class="actions">
+    <form method="post" action="{{ url_for('einrichten.start_neu') }}" class="inline"><button>Von Hand (Stundenplan antippen)</button></form>
+    <a class="button" href="{{ url_for('web.setup_schueler') }}">Lanis</a>
+    <a class="button" href="/einstellungen/dsb">DSBmobile</a>
+  </p>
+</div>
+<div class="card">
+  <ul class="liste">
+    <li><a href="{{ url_for('web.setup_schule') }}">Schulen, Klassen, Kinder</a></li>
+    <li><a href="{{ url_for('web.ferien') }}">Ferien</a></li>
+    <li><a href="{{ url_for('einrichten.einstellungen') }}">Einstellungen</a>{% if n_ungeprueft %} <span class="hinweis-rot">{{ n_ungeprueft }}</span>{% endif %}</li>
+  </ul>
+</div>
+{% endblock %}

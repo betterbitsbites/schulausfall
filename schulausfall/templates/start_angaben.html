@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Noch ein paar Angaben</h1>
+<p>Damit Statistik und Vergleich mit anderen Schulen stimmen. Alles später unter Einrichten änderbar.</p>
+<form method="post" class="card">
+  <label>Name des Kindes <input name="kind" value="{{ kind.name if kind and kind.name != 'Mein Kind' else '' }}" placeholder="z. B. Kim"></label>
+  <label>Klasse <input name="klasse" value="{{ k.name if k.name != 'Meine Klasse' else '' }}" placeholder="z. B. 07b"></label>
+  {% if andere %}<label>Schule <select name="schule_id"><option value="">neue Schule (unten eintragen)</option>
+    {% for a in andere %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Name der Schule <input name="schule" value="{{ k.schule if k.schule != 'Meine Schule' else '' }}"></label>
+  <label>Schulform <select name="schulform"><option value="">…</option>
+    {% for f in schulformen %}<option {% if k.schulform == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></label>
+  <label>Schulnummer (optional) <input name="schulnummer" value="{{ k.lanis_school_id }}"></label>
+  <p class="actions"><button>Speichern</button> <a href="{{ url_for('web.index') }}">Später</a></p>
+</form>
+{% endblock %}

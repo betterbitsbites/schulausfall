@@ -15,6 +15,11 @@ bp = Blueprint("faecher", __name__)
 @bp.get("/faecher-uebersicht")
 @login_required()
 def start():
+    from flask import request
+    from .navigation import erstes_kind
+    kind = erstes_kind(get_db(), request.args, g.user)
+    if kind:
+        return redirect(url_for("faecher.uebersicht", ziel=f"s{kind}"))
     if g.user["role"] == "schueler":
         return redirect(url_for("faecher.uebersicht", ziel=f"s{g.user['student_id']}"))
     r = get_db().execute("select id from student order by name limit 1").fetchone()

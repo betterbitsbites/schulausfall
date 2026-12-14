@@ -54,23 +54,57 @@ def _latest_days(conn, klasse_id: int):
 @login_required()
 def index():
     conn = get_db()
+    from .navigation import kinder, menue
+    schule, art = request.args.get("schule", type=int), request.args.get("art")
+    if g.user["role"] == "eltern" and not schule:
+        eintraege = menue(conn, g.user)
+        eigene = [e for e in eintraege if e["art"] != "dsb"]
+        if not eintraege:
+            return redirect("/start")
+        if not eigene:
+            return redirect(eintraege[0]["links"][0][1])
+        if len(eigene) > 1:
+            return _kacheln(conn, eintraege)
     if g.user["role"] == "schueler":
         klassen = conn.execute("""select k.* from klasse k join student s on s.klasse_id=k.id
                                   where s.id=?""", (g.user["student_id"],)).fetchall()
+    elif schule:
+        klassen = conn.execute("select * from klasse where school_id=? order by name", (schule,)).fetchall()
     else:
         klassen = conn.execute("select * from klasse order by name").fetchall()
-    data = [(k, *_latest_days(conn, k["id"])) for k in klassen]
     sql = "select st.*, k.schuljahr || '-' || k.name klasse from student st join klasse k on k.id=st.klasse_id"
     if g.user["role"] == "schueler":
         studs = conn.execute(sql + " where st.id=?", (g.user["student_id"],)).fetchall()
+    elif schule and art in ("lanis", "manuell"):
+        ids = [r["id"] for r in kinder(conn, schule, art)]
+        studs = conn.execute(sql + f" where st.id in ({','.join('?' * len(ids))}) order by st.name", ids).fetchall()
+        klassen = [k for k in klassen if k["id"] in {s["klasse_id"] for s in studs}]
     else:
         studs = conn.execute(sql + " order by st.name").fetchall()
+    data = [(k, *_latest_days(conn, k["id"])) for k in klassen]
     d0 = heute()
     tage = [d0, naechster_schultag(d0)]
     from .views_plan import offene_belegung
     schueler = [(s, [(d, day_lessons(conn, s["klasse_id"], d, s["id"])) for d in tage],
                  g.user["role"] == "eltern" and offene_belegung(conn, s)) for s in studs]
-    return render_template("index.html", data=data, schueler=schueler, faecher=FAECHER)
+    from .views_einrichten import angaben_offen as _angaben_offen
+    angaben_offen = g.user["role"] == "eltern" and _angaben_offen(conn)
+    return render_template("index.html", data=data, schueler=schueler, faecher=FAECHER, angaben_offen=angaben_offen)
+
+
+def _kacheln(conn, eintraege):
+    """Mehrere Schulen/Zugänge: je Eintrag eine Kachel mit Ausfällen heute und am nächsten Schultag."""
+    from .navigation import kinder
+    d0 = heute()
+    tage = [d0, naechster_schultag(d0)]
+    kacheln = []
+    for e in eintraege:
+        zahlen = None
+        if e["art"] != "dsb":
+            zahlen = [sum(l.status == "ausgefallen" for k in kinder(conn, e["schule_id"], e["art"])
+                          for l in day_lessons(conn, k["klasse_id"], d, k["id"])) for d in tage]
+        kacheln.append({**e, "zahlen": zahlen})
+    return render_template("index_kacheln.html", kacheln=kacheln, tage=tage)
 
 
 @bp.route("/setup/schule", methods=["GET", "POST"])

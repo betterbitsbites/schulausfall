@@ -61,7 +61,7 @@ def test_delete_school_asks_then_cascades(eltern, conn_app, base_data):
 def test_unreviewed_art_listed_and_set(eltern, conn_app):
     conn_app.execute("insert into art_mapping(art,kategorie,geprueft) values ('Sonderaktion','ausfall',0)")
     conn_app.commit()
-    assert "Einstellungen (1)" in eltern.get("/").get_data(as_text=True)
+    assert "Einrichten (1)" in eltern.get("/ferien").get_data(as_text=True)
     html = eltern.get("/einstellungen/arten").get_data(as_text=True)
     assert "Sonderaktion" in html
     eltern.post("/einstellungen/arten", data={"art": "Sonderaktion", "kategorie": "findet_statt"})

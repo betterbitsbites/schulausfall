@@ -13,19 +13,41 @@ Auf dem Proxmox-Host als root:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/betterbitsbites/schulausfall/main/ct/schulausfall.sh)"
 ```
 
-- Erster Lauf: legt einen Debian-LXC an (Tag `schulausfall`), installiert die App und gibt
-  URL sowie das Passwort für den Benutzer `eltern` aus.
+- Erster Lauf: legt einen Debian-LXC an (Tag `schulausfall`), installiert die App und gibt die URL aus.
 - Jeder weitere Lauf: erkennt den Container, sichert die Datenbank
   (`/var/lib/schulausfall/backups/`, die letzten 10) und aktualisiert auf den neuesten Stand.
   Im Container geht auch einfach `update`.
 
-Danach unter `http://<ip>:8080` anmelden → **Einrichtung**: Schule (Lanis-Schulnummer, steht in der
-Login-Adresse nach `?i=`; Name und Ort werden ermittelt), Klasse (z. B. `09a`), Schüler mit Lanis-Zugang.
-Beim Anlegen ruft die App sofort alles einmal ab.
+## Erster Start
+
+`http://<ip>:8080` im Browser öffnen (aus dem Heimnetz):
+
+1. E-Mail und Passwort festlegen – das ist das Elternkonto. Die Seite gibt es nur, solange noch kein Konto
+   existiert, und nur direkt aus dem Heimnetz (nicht über einen Tunnel).
+2. Sofort danach der leere Stundenplan: Stunde antippen, Fach wählen. Wer Lanis hat oder den
+   Vertretungsplan über DSBmobile bekommt, tippt oben auf den passenden Hinweis.
+3. **Fertig** → Name des Kindes, Klasse, Schule (überspringbar, die Startseite erinnert daran).
+
+## Bedienung
+
+Das Menü richtet sich nach den eingerichteten Zugängen: je Schule ein Eintrag für **Lanis**
+(Heute/Morgen, Fächer, Statistik), **DSBmobile** (Auswertung der ganzen Schule) und **Von Hand**
+(Heute/Morgen zum Antippen, Statistik). Auf dem Handy klappt es über **☰ Menü** auf. Mit mehreren
+Schulen zeigt die Startseite je Eintrag eine Kachel mit den Ausfällen heute und am nächsten Schultag.
+
+**Einrichten**:
+- **Zugänge** mit Status des letzten Abrufs (ein rotes „!“ am Menü zeigt einen Fehler). Je Zugang:
+  Zugangsdaten, Stundenplan, Belegung, Fächerzuordnung, Halbjahre, Protokoll, **Jetzt abrufen** und
+  eigene **Abrufzeiten** (leer = Standard).
+- **Zugang hinzufügen**: Von Hand, Lanis (Lanis-Schulnummer steht in der Login-Adresse nach `?i=`;
+  beim Anlegen ruft die App sofort alles einmal ab), DSBmobile.
+- **Schulen, Klassen, Kinder**, **Ferien**, **Einstellungen** (Standard-Abrufzeiten, Vertretungsarten,
+  Konten, Tracker, Home Assistant, Benachrichtigung, Klassen-Links).
 
 ## Abrufzeiten
 
-Standard (so wenige Abrufe wie möglich), änderbar unter **Einstellungen → Abrufzeiten**, wirkt ohne Neustart:
+Standard (so wenige Abrufe wie möglich), änderbar unter **Einrichten → Einstellungen → Abrufzeiten**,
+wirkt ohne Neustart; je Zugang auch eigene Zeiten:
 
 | Was | Wann |
 |---|---|
@@ -50,7 +72,7 @@ Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
   auch im Voraus. Eigene Einträge haben Vorrang.
 - **Ferien und Feiertage** automatisch; bewegliche Ferientage und pädagogische Tage (zählen als Ausfall) aus
   dem Lanis-Schulkalender; weitere Schließtage unter **Ferien**.
-- **Einstellungen → Arten:** welche Vertretungs-„Art“ als Ausfall zählt (neue Arten werden markiert).
+- **Einstellungen → Vertretungsarten:** welche Vertretungs-„Art“ als Ausfall zählt (neue Arten werden markiert).
 - **Konten:** Schüler sehen nur den eigenen Plan und Kalender.
 
 ## Statistik und Fächer
@@ -59,11 +81,11 @@ Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
   Halbjahre werden automatisch angelegt (Grenzen unter Einrichtung änderbar).
 - **Fächer:** letzte Stunden und Themen aus „Mein Unterricht“ mit Link ins Schulportal; Fehlzeiten aus der
   Lanis-Anwesenheit zählen als „gefehlt“. Zuordnung Lanis-Kurs ↔ Stundenplan prüfbar und von Hand änderbar.
-- Vertretungsplan-Zeilen ohne passenden Kurs: **Abrufe → nicht zugeordnet**.
+- Vertretungsplan-Zeilen ohne passenden Kurs: **Einrichten → Zugang → Nicht zugeordnete Zeilen**.
 
 ## DSBmobile: ganze Schule
 
-Bietet die Schule DSBmobile an, unter **Einstellungen → DSBmobile** den Zugang der Schule hinterlegen.
+Bietet die Schule DSBmobile an, unter **Einrichten → Zugang hinzufügen → DSBmobile** den Zugang der Schule hinterlegen.
 Dann werden die Untis-Vertretungspläne der **ganzen Schule** abgerufen – ohne Stundenpläne, nur die Abweichungen.
 
 - Gespeichert wird je Zeile nur Klasse, Stunde, Art und das geplante Fach – nie Lehrkräfte, Räume oder Texte.
@@ -100,8 +122,9 @@ zählt für eine Lanis-Klasse an diesem Tag nur die genauere `plan`-Meldung.
 
 ## Ohne Lanis: Ausfälle von Hand melden
 
-Für eine Klasse ohne Lanis-Zugang: unter **Stundenplan** der Klasse **Stundenplan von Hand anlegen**
-und die Stunden einmal eintragen. Danach in der Tagesansicht auf ein Fach tippen, wenn es ausgefallen
+Für eine Klasse ohne Lanis-Zugang: **Einrichten → Zugang hinzufügen → Von Hand** (beim ersten Start
+automatisch) und den Stundenplan antippen; alternativ auf der Stundenplan-Seite einer Klasse
+**Stundenplan von Hand anlegen**. Danach in der Tagesansicht auf ein Fach tippen, wenn es ausgefallen
 ist (nochmal tippen nimmt es zurück). Es fällt nur dieser Kurs aus, parallele Kurse derselben Stunde
 nicht. Was nicht angetippt wird, gilt als stattgefunden („nicht gemeldet“), denn niemand meldet
 jeden Tag ohne Ausfall. Erfasst wird ab „Tracking ab“ der Klasse, sonst ab Anlage des Plans, nur bis heute und nur im

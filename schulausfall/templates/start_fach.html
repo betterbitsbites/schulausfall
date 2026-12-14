@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ tag }}, {{ st }}. Stunde</h1>
+<form method="post" action="{{ url_for('einrichten.start_fach') }}" class="faecherwahl">
+  <input type="hidden" name="wt" value="{{ wt }}"><input type="hidden" name="st" value="{{ st }}">
+  {% for key, name in faecher.items() %}<button name="fach" value="{{ key }}">{{ name }}</button>{% endfor %}
+  <button name="fach" value="" class="hell">Kein Unterricht</button>
+</form>
+<p><a href="{{ url_for('einrichten.erststart') }}">← zurück</a></p>
+{% endblock %}

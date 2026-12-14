@@ -118,18 +118,56 @@ def abrufzeiten(conn=None, env_vp: str | None = None) -> dict[str, str]:
     return out
 
 
+# Abrufarten, für die ein Zugang eigene Zeiten haben kann (Einstellung abruf_<art>@student:<id> bzw. @school:<id>)
+ZUGANG_ARTEN = {"vp": "student", "plan": "student", "unterricht": "student", "dsb": "school"}
+
+
+def _fenster(spec: str, name: str):
+    from .schedule import parse_windows
+    try:
+        return parse_windows(spec)
+    except ValueError:
+        log.warning("Abrufzeit %s ungültig, nutze Standard", name)
+        return parse_windows(ABRUF_DEFAULTS[name])
+
+
+def _ziele(conn, name: str) -> dict[int, list[str]]:
+    """Abzurufende Einheiten (Klasse, Schüler oder Schule) -> Zugänge, deren Abrufzeiten gelten."""
+    if name == "dsb":
+        from .dsb import schulen_mit_dsb
+        return {sid: [f"school:{sid}"] for sid in schulen_mit_dsb(conn)}
+    rows = conn.execute("""select id, klasse_id from student where fetch_enabled=1 and lanis_user is not null
+                           and lanis_password_enc is not null order by id""").fetchall()
+    out: dict[int, list[str]] = {}
+    for r in rows:
+        out.setdefault(r["id"] if name == "unterricht" else r["klasse_id"], []).append(f"student:{r['id']}")
+    return out
+
+
+def faellige(conn, name: str, now: datetime, standard=None, env_vp: str | None = None) -> list[int]:
+    """Einheiten, deren Abruf jetzt fällig ist: eigene Zeiten des Zugangs, sonst die Standardzeiten."""
+    from .schedule import is_due
+    standard = standard if standard is not None else _fenster(abrufzeiten(conn, env_vp)[name], name)
+    eigene = {k[len(f"abruf_{name}@"):]: v for k, v in conn.execute(
+        "select key, value from setting where key like ? and value<>''", (f"abruf_{name}@%",))}
+    out = []
+    for eid, zugaenge in _ziele(conn, name).items():
+        fenster = [w for z in zugaenge if z in eigene for w in _fenster(eigene[z], name)]
+        if any(z not in eigene for z in zugaenge):
+            fenster += standard
+        if is_due(now, fenster):
+            out.append(eid)
+    return out
+
+
 def due_jobs(now: datetime, vp_windows=None, conn=None, env_vp: str | None = None) -> list[str]:
-    from .schedule import is_due, parse_windows
+    from .schedule import is_due
     out = []
     for name, spec in abrufzeiten(conn, env_vp).items():
-        if name == "vp" and vp_windows is not None:
-            due = is_due(now, vp_windows)
-        else:
-            try:
-                due = is_due(now, parse_windows(spec))
-            except ValueError:
-                log.warning("Abrufzeit %s ungültig, nutze Standard", name)
-                due = is_due(now, parse_windows(ABRUF_DEFAULTS[name]))
+        standard = vp_windows if name == "vp" and vp_windows is not None else _fenster(spec, name)
+        due = is_due(now, standard)
+        if not due and conn is not None and name in ZUGANG_ARTEN:
+            due = bool(faellige(conn, name, now, standard))  # eigene Zeiten eines Zugangs
         if due:
             out.append(name)
     return out
@@ -197,10 +235,15 @@ def erstabruf_im_hintergrund(app, **ziel) -> None:
     threading.Thread(target=lauf, name="erstabruf", daemon=True).start()
 
 
-def _run_job(name: str, conn, app) -> None:
+def _run_job(name: str, conn, app, now: datetime | None = None) -> None:
+    """Job ausführen; mit `now` nur für die Zugänge, die zu diesem Zeitpunkt fällig sind."""
     from . import holidays
+    nur = (set(faellige(conn, name, now, env_vp=app.config.get("FETCH_WINDOWS")))
+           if now is not None and name in ZUGANG_ARTEN else None)
     if name == "vp":
-        run_all(conn, app.config["KEY_FILE"])
+        for k in klassen_to_fetch(conn):
+            if nur is None or k in nur:
+                run_fetch(conn, k, app.config["KEY_FILE"])
         from .notify import notify_changes
         notify_changes(conn)
     elif name == "ferien":
@@ -212,6 +255,8 @@ def _run_job(name: str, conn, app) -> None:
         from .unterricht import fetch_unterricht
         for (sid,) in conn.execute("""select id from student where fetch_enabled=1 and lanis_user is not null
                                       and lanis_password_enc is not null""").fetchall():
+            if nur is not None and sid not in nur:
+                continue
             try:
                 fetch_unterricht(conn, sid, app.config["KEY_FILE"])
             except Exception as e:
@@ -219,6 +264,8 @@ def _run_job(name: str, conn, app) -> None:
     elif name == "dsb":
         from . import dsb
         for sid in dsb.schulen_mit_dsb(conn):
+            if nur is not None and sid not in nur:
+                continue
             dsb.abrufen(conn, sid, app.config["KEY_FILE"])
     elif name == "tracker":
         from . import tracker
@@ -231,6 +278,8 @@ def _run_job(name: str, conn, app) -> None:
     elif name == "plan":
         from .views_plan import import_klassenplan
         for kid in klassen_to_fetch(conn):
+            if nur is not None and kid not in nur:
+                continue
             try:
                 vid = import_klassenplan(conn, kid, app.config["KEY_FILE"])
                 if vid:
@@ -244,7 +293,8 @@ def _job(app) -> None:
     app.extensions["startup_done"] = True
     conn = db.connect(app.config["DB_PATH"])
     try:
-        jobs = due_jobs(datetime.now(), conn=conn, env_vp=app.config.get("FETCH_WINDOWS"))
+        jetzt = datetime.now().replace(second=0, microsecond=0)
+        jobs = due_jobs(jetzt, conn=conn, env_vp=app.config.get("FETCH_WINDOWS"))
         if first and "ferien" not in jobs and not conn.execute("select 1 from holiday where quelle='api'").fetchone():
             jobs.append("ferien")
         if first and "kalender" not in jobs and not conn.execute("select 1 from holiday where quelle='lanis'").fetchone():
@@ -252,7 +302,7 @@ def _job(app) -> None:
         with ABRUF_LOCK:
             for name in jobs:
                 try:
-                    _run_job(name, conn, app)
+                    _run_job(name, conn, app, jetzt)
                 except Exception:  # ein Job darf die anderen nicht blockieren
                     log.exception("Job %s fehlgeschlagen", name)
     finally:

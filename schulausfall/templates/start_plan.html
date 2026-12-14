@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Stundenplan</h1>
+<p>Tippen Sie auf eine Stunde und wählen Sie das Fach.</p>
+<p class="actions">
+  <a class="button hell" href="{{ url_for('web.setup_schueler') }}">Ich habe einen Lanis-Zugang</a>
+  <a class="button hell" href="/einstellungen/dsb">Ich bekomme den Vertretungsplan über DSBmobile</a>
+</p>
+<div class="scroll"><table class="startplan">
+  <thead><tr><th></th>{% for t in tage %}<th>{{ t }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for st in stunden %}<tr><th>{{ st }}</th>
+    {% for t in tage %}{% set wt = loop.index0 %}<td><a class="zelle{% if raster.get((wt, st)) %} voll{% endif %}"
+      href="{{ url_for('einrichten.start_fach', wt=wt, st=st) }}">{{ raster.get((wt, st), '+') }}</a></td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p><a class="button" href="{{ url_for('einrichten.start_angaben') }}">Fertig</a></p>
+{% endblock %}

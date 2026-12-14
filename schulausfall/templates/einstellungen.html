@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('einrichten.start') }}">← Einrichten</a></p>
+<h1>Einstellungen</h1>
+<div class="card"><ul class="liste">
+  <li><a href="/einstellungen/abrufe">Abrufzeiten (Standard je Abrufart)</a></li>
+  <li><a href="/einstellungen/arten">Vertretungsarten</a>{% if n_ungeprueft %} <span class="hinweis-rot">{{ n_ungeprueft }}</span>{% endif %}</li>
+  <li><a href="/setup/konten">Konten (Eltern, Kinder)</a></li>
+  <li><a href="/einstellungen/tracker">Schulausfall-Tracker</a></li>
+  <li><a href="/einstellungen/tokens">Home Assistant (Zugangsschlüssel)</a></li>
+  <li><a href="/einstellungen/benachrichtigung">Benachrichtigung</a></li>
+  <li><a href="/einstellungen/klassenlinks">Klassen-Links</a></li>
+</ul></div>
+{% endblock %}

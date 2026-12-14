@@ -29,9 +29,12 @@ def login_required(role: str | None = None):
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
+    from .views_einrichten import willkommen_offen
+    if willkommen_offen(get_db()):
+        return redirect(url_for("einrichten.willkommen"))
     error = None
     if request.method == "POST":
-        user = get_db().execute("select * from app_user where username=?",
+        user = get_db().execute("select * from app_user where lower(username)=lower(?)",
                                 (request.form.get("username", "").strip(),)).fetchone()
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
             session.clear()

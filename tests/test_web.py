@@ -48,6 +48,7 @@ def test_setup_schule_and_klasse(eltern, conn_app):
 
 
 def test_index_shows_latest_rows(eltern, conn_app, base_data):
+    conn_app.execute("insert into student(id,name,klasse_id,lanis_user) values (1,'Kind',1,'k')")
     conn_app.execute("insert into vp_fetch(id,klasse_id,fetched_at,ok) values (1,1,'2026-12-10T07:45:00',1)")
     conn_app.execute("insert into vp_day(id,fetch_id,day,relative) values (1,1,'2026-12-10','heute')")
     conn_app.execute("""insert into vp_row(vp_day_id,stunde_von,stunde_bis,klassen,art,fach)
@@ -91,6 +92,7 @@ def test_setup_schule_unknown_number_needs_manual_name(eltern, conn_app, monkeyp
 
 
 def test_index_follows_unchanged_fetch(eltern, conn_app, base_data):
+    conn_app.execute("insert into student(id,name,klasse_id,lanis_user) values (1,'Kind',1,'k')")
     conn_app.execute("insert into vp_fetch(id,klasse_id,fetched_at,ok) values (1,1,'2026-12-10T07:45:00',1)")
     conn_app.execute("insert into vp_day(id,fetch_id,day,relative) values (1,1,'2026-12-10','heute')")
     conn_app.execute("insert into vp_row(vp_day_id,stunde_von,stunde_bis,klassen,art,fach) values (1,3,4,'09a','EA','BIO_BILI')")

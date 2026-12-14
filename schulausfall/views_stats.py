@@ -66,7 +66,10 @@ def erstes_ziel(conn) -> str | None:
 @bp.get("/statistik")
 @login_required()
 def start():
-    ziel = erstes_ziel(get_db())
+    from flask import request
+    from .navigation import erstes_kind
+    kind = erstes_kind(get_db(), request.args, g.user)
+    ziel = f"s{kind}" if kind else erstes_ziel(get_db())
     return redirect(url_for("stats.statistik", ziel=ziel) if ziel else url_for("web.index"))
 
 

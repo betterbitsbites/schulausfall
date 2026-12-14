@@ -75,12 +75,10 @@ UPD
   systemctl enable -q --now schulausfall
   health
 
-  if ! sqlite3 "$DATA/schulausfall.sqlite" "select 1 from app_user where role='eltern' limit 1" | grep -q 1; then
-    local pw
-    pw=$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')
-    flask_cmd create-user eltern --role eltern --password "$pw" >/dev/null
+  if ! sqlite3 "$DATA/schulausfall.sqlite" "select 1 from app_user limit 1" | grep -q 1; then
     echo
-    echo "  Anmeldung: Benutzer 'eltern', Passwort '$pw'  (bitte notieren)"
+    echo "  Im Browser öffnen: http://$(hostname -I | awk '{print $1}'):8080 – dort E-Mail und Passwort festlegen"
+    echo "  (nur aus dem Heimnetz, solange noch kein Konto existiert)"
   fi
 }
 
