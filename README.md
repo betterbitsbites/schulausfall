@@ -110,7 +110,7 @@ schulfreie Tage unter **Ferien** von Hand eintragen, sonst zählen sie als Schul
 
 ## Weiterentwicklung
 
-Wünsche und offene Punkte: [docs/wuensche.md](docs/wuensche.md).
+Wünsche und offene Punkte stehen als [Issues](../../issues) auf GitHub.
 
 ## Home Assistant
 
