@@ -83,3 +83,4 @@ a.zelle.voll { background:#d3e4fa; color:var(--fg); }
   table.stunden td:nth-child(n+3) { grid-column:2; font-size:.9rem; }
   table.stunden td:nth-child(4) { display:block; color:var(--muted); }
 }
+.umschalter .button { margin-left:.3rem; }

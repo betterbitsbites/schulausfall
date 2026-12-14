@@ -2,7 +2,7 @@ import csv
 import io
 from datetime import date, timedelta
 
-from flask import Blueprint, Response, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, g, redirect, render_template, request, session, url_for
 
 from .auth import login_required
 from .db import get_db
@@ -53,6 +53,14 @@ def _daten(ziel):
     return z, conn, von, bis, label, lessons, grund
 
 
+def vertretung_als_ausfall() -> bool:
+    """Umschalter über der Statistik; die Wahl gilt für die Sitzung (Standard: Vertretung = stattgefunden)."""
+    wahl = request.args.get("vertretung")
+    if wahl in ("ausfall", "stattgefunden"):
+        session["vertretung"] = wahl
+    return session.get("vertretung") == "ausfall"
+
+
 def erstes_ziel(conn) -> str | None:
     if g.user["role"] == "schueler":
         return f"s{g.user['student_id']}"
@@ -80,7 +88,7 @@ def statistik_csv(ziel):
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";", lineterminator="\n")
     w.writerow(["Fach", "geplant", "stattgefunden", "Vertretung", "ausgefallen", "gefehlt", "unbekannt", "Ausfallquote"])
-    for f in aggregate(lessons, grund):
+    for f in aggregate(lessons, grund, vertretung_als_ausfall()):
         q = "" if f.quote is None else f"{f.quote * 100:.1f}".replace(".", ",")
         w.writerow([f.name, f.geplant, f.stattgefunden, f.vertretung, f.ausgefallen, f.gefehlt, f.unbekannt, q])
     name = f"statistik_{z['ziel']}_{von}_{bis}.csv"
@@ -92,12 +100,13 @@ def statistik_csv(ziel):
 @login_required()
 def statistik(ziel):
     z, conn, von, bis, label, lessons, grund = _daten(ziel)
-    rows = aggregate(lessons, grund)
+    als_ausfall = vertretung_als_ausfall()
+    rows = aggregate(lessons, grund, als_ausfall)
     gruende = sorted({l.grund for l in lessons if l.status == "ausgefallen" and l.grund})
     ziele = ziel_auswahl(conn) if g.user["role"] == "eltern" else []
     return render_template("statistik.html", z=z, rows=rows, total=summe(rows), label=label, von=von, bis=bis,
                            terms=terms_for(conn, z["school_id"]), gruende=gruende, grund=grund or "",
-                           zeitraum=request.args.get("zeitraum", ""), ziele=ziele)
+                           zeitraum=request.args.get("zeitraum", ""), ziele=ziele, als_ausfall=als_ausfall)
 
 
 @bp.get("/abrufe/nicht-zugeordnet")

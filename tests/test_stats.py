@@ -102,3 +102,21 @@ def test_unmatched_rows_listed(eltern, s):
     html = eltern.get("/abrufe/nicht-zugeordnet?bis=2026-12-11").get_data(as_text=True)
     assert "PH" in html and "10.12.2026" in html
     assert ">M<" not in html
+
+
+def test_vertretung_als_ausfall(s):
+    m = _fach(stats(s, 1, *W, student_id=1, vertretung_als_ausfall=True), "mathematik")
+    assert (m.ausgefallen, m.vertretung) == (2, 1)        # Spalten bleiben getrennt
+    assert m.quote == pytest.approx(3 / 4)
+
+
+def test_umschalter_auf_der_seite_und_gemerkt(eltern, s):
+    url = "/statistik/s1?zeitraum=2026-12-07..2026-12-11"
+    html = eltern.get(url).get_data(as_text=True)
+    assert "Vertretung zählt als" in html and "vertretung=ausfall" in html and "50,0 %" in html.replace(".", ",")
+    html = eltern.get(url + "&vertretung=ausfall").get_data(as_text=True)
+    assert "75,0 %" in html.replace(".", ",")
+    assert "75,0 %" in eltern.get(url).get_data(as_text=True).replace(".", ",")   # gemerkt
+    csv = eltern.get("/statistik/s1.csv?zeitraum=2026-12-07..2026-12-11").get_data(as_text=True)
+    assert "Mathematik;5;1;1;2;0;1;75,0" in csv
+    assert "50,0 %" in eltern.get(url + "&vertretung=stattgefunden").get_data(as_text=True).replace(".", ",")

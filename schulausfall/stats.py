@@ -1,4 +1,6 @@
-"""Statistik je Fach (Spec 5.5): Quote = ausgefallen / (geplant − unbekannt); Vertretung zählt als stattgefunden."""
+"""Statistik je Fach (Spec 5.5): Quote = ausgefallen / (geplant − unbekannt).
+
+Vertretung zählt wahlweise als stattgefunden (Standard) oder als Ausfall; die Spalten bleiben getrennt."""
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -16,6 +18,8 @@ class FachStat:
     ausgefallen: int = 0
     gefehlt: int = 0
     unbekannt: int = 0
+    vertretung_gefiltert: int = 0   # Vertretungen, die zum Grund-Filter passen
+    als_ausfall: bool = False       # Vertretung in der Quote als Ausfall zählen
 
     @property
     def name(self) -> str:
@@ -24,18 +28,21 @@ class FachStat:
     @property
     def quote(self) -> float | None:
         basis = self.geplant - self.unbekannt
-        return self.ausgefallen / basis if basis else None
+        aus = self.ausgefallen + (self.vertretung_gefiltert if self.als_ausfall else 0)
+        return aus / basis if basis else None
 
 
 def stats(conn, klasse_id: int, von: date, bis: date, student_id: int | None = None,
-          grund: str | None = None) -> list[FachStat]:
-    return aggregate(lessons_range(conn, klasse_id, von, bis, student_id), grund)
+          grund: str | None = None, vertretung_als_ausfall: bool = False) -> list[FachStat]:
+    return aggregate(lessons_range(conn, klasse_id, von, bis, student_id), grund, vertretung_als_ausfall)
 
 
-def aggregate(lessons, grund: str | None = None) -> list[FachStat]:
+def aggregate(lessons, grund: str | None = None, vertretung_als_ausfall: bool = False) -> list[FachStat]:
     by: dict[str, FachStat] = {}
     for l in lessons:
-        f = by.setdefault(l.fach_key, FachStat(l.fach_key))
+        f = by.setdefault(l.fach_key, FachStat(l.fach_key, als_ausfall=vertretung_als_ausfall))
+        if l.status == "vertretung" and (grund is None or l.grund == grund):
+            f.vertretung_gefiltert += 1
         f.kurse.add(l.kurs)
         f.geplant += 1
         if l.status == "ausgefallen":
@@ -47,8 +54,8 @@ def aggregate(lessons, grund: str | None = None) -> list[FachStat]:
 
 
 def summe(rows: list[FachStat]) -> FachStat:
-    t = FachStat("summe")
+    t = FachStat("summe", als_ausfall=any(r.als_ausfall for r in rows))
     for r in rows:
-        for a in ("geplant", "stattgefunden", "vertretung", "ausgefallen", "gefehlt", "unbekannt"):
+        for a in ("geplant", "stattgefunden", "vertretung", "ausgefallen", "gefehlt", "unbekannt", "vertretung_gefiltert"):
             setattr(t, a, getattr(t, a) + getattr(r, a))
     return t

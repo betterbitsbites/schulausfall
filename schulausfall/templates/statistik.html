@@ -14,7 +14,11 @@
   <noscript><button>Anzeigen</button></noscript>
 </form>
 <p class="muted">{{ label }} ({{ von | datum }} – {{ bis | datum }}){% if grund %} · nur Ausfälle wegen „{{ grund }}“{% endif %}.
-Quote = ausgefallen ÷ (geplant − unbekannt). Vertretung zählt als stattgefunden.</p>
+Quote = {{ 'ausgefallen + Vertretung' if als_ausfall else 'ausgefallen' }} ÷ (geplant − unbekannt).</p>
+<p class="umschalter">Vertretung zählt als
+  {% for wert, text in [('stattgefunden', 'stattgefunden'), ('ausfall', 'Ausfall')] %}<a class="button{% if (wert == 'ausfall') != als_ausfall %} hell{% endif %}"
+    href="{{ url_for('stats.statistik', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None, vertretung=wert) }}">{{ text }}</a>{% endfor %}
+  <span class="muted">– Vertretung halten oft fachfremde Kräfte, ohne echten Unterricht.</span></p>
 <table class="stat">
   <thead><tr><th>Fach</th><th>geplant</th><th>stattgef.</th><th>Vertretung</th><th>ausgefallen</th>
     {% if z.student_id %}<th>gefehlt</th>{% endif %}<th>unbekannt</th><th>Ausfallquote</th></tr></thead>

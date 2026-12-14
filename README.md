@@ -68,7 +68,8 @@ Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
   gilt für die ganze Version; für einen Wechsel ab einem Datum eine neue Version anlegen. Alte Tage werden mit dem damals gültigen Plan ausgewertet.
 - **Belegung:** je Schüler in Zeitfenstern mit mehreren Kursen (WU, WPU, BILI, Religion/Ethik) den Kurs wählen.
 - **Status je Stunde:** stattgefunden · mit Vertretung · ausgefallen · gefehlt · unbekannt.
-  Quote = ausgefallen ÷ (geplant − unbekannt); Vertretung zählt als stattgefunden.
+  Quote = ausgefallen ÷ (geplant − unbekannt). Über der Statistik umschaltbar, ob Vertretung als
+  stattgefunden (Standard) oder als Ausfall zählt; die Meldung an den Tracker hängt davon nicht ab.
 - **Eigene Einträge** im Kalender: ganzer Tag ausgefallen (Klasse oder Schule), krank/gefehlt, einzelne Stunden,
   auch im Voraus. Eigene Einträge haben Vorrang.
 - **Ferien und Feiertage** automatisch; bewegliche Ferientage und pädagogische Tage (zählen als Ausfall) aus
