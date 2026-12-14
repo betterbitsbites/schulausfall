@@ -131,3 +131,20 @@ def test_hinweis_nur_fuer_aktuellen_platzhalter(gestartet, conn_app):
     html = gestartet.get("/start/angaben").get_data(as_text=True)
     assert 'value="Musterschule"' in html  # bearbeitet den aktuellen, nicht den alten Platzhalter
     assert "/start/angaben" not in gestartet.get("/?schule=2&art=manuell").get_data(as_text=True)
+
+
+def test_bestehende_schule_ohne_kind_fuehrt_zu_einrichten(eltern, conn_app):
+    conn_app.execute("insert into school(id,name,lanis_school_id) values (1,'Musterschule','9999')")
+    conn_app.commit()
+    assert eltern.get("/").headers["Location"].endswith("/einrichten")
+    assert conn_app.execute("select count(*) from school").fetchone()[0] == 1
+
+
+def test_willkommen_legt_hoechstens_ein_konto_an(app, conn_app):
+    from schulausfall.views_einrichten import konto_anlegen
+    from schulausfall import db
+    with app.app_context():
+        c = db.connect(app.config["DB_PATH"])
+        assert konto_anlegen(c, "a@example.org", "geheim123") is not None
+        assert konto_anlegen(c, "b@example.org", "geheim123") is None
+    assert conn_app.execute("select count(*) from app_user").fetchone()[0] == 1

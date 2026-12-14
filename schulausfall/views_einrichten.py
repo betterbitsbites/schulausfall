@@ -172,6 +172,23 @@ def willkommen_offen(conn) -> bool:
     return _heimnetz() and conn.execute("select 1 from app_user limit 1").fetchone() is None
 
 
+def konto_anlegen(conn, email: str, pw: str) -> int | None:
+    """Erstes Konto anlegen; Prüfung und Anlage in einer Schreibsperre, damit nie zwei entstehen."""
+    h = generate_password_hash(pw)
+    conn.execute("begin immediate")
+    try:
+        if conn.execute("select 1 from app_user limit 1").fetchone():
+            conn.rollback()
+            return None
+        uid = conn.execute("insert into app_user(username, password_hash, role) values (?,?,'eltern')",
+                           (email, h)).lastrowid
+        conn.commit()
+        return uid
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def _herkunft():
     from .api import gleiche_herkunft
     if not gleiche_herkunft():
@@ -193,9 +210,9 @@ def willkommen():
               "Die Passwörter stimmen nicht überein." if pw != f.get("passwort2", "") else None)
     if fehler:
         return render_template("willkommen.html", fehler=fehler, email=email), 400
-    with conn:
-        uid = conn.execute("insert into app_user(username, password_hash, role) values (?,?,'eltern')",
-                           (email, generate_password_hash(pw))).lastrowid
+    uid = konto_anlegen(conn, email, pw)
+    if uid is None:
+        abort(404)
     session.clear()
     session["user_id"] = uid
     session.permanent = True

@@ -60,6 +60,8 @@ def index():
         eintraege = menue(conn, g.user)
         eigene = [e for e in eintraege if e["art"] != "dsb"]
         if not eintraege:
+            if conn.execute("select 1 from school limit 1").fetchone():
+                return redirect(url_for("einrichten.start"))  # schon eingerichtet, nur noch kein Kind
             return redirect("/start")
         if not eigene:
             return redirect(eintraege[0]["links"][0][1])

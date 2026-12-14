@@ -63,6 +63,19 @@ def _token(s, key_file: str) -> str:
     return crypto.decrypt(s["tracker_token_enc"], key_file)
 
 
+def _abgewiesen(r: requests.Response) -> tuple[str, str]:
+    """401/403 des Trackers -> (Status, Grund für den Stopp). 403 „schule“/„instanz“: Anmeldung passt nicht mehr."""
+    if r.status_code == 401:
+        return "Token ungültig", "Token ungültig"
+    try:
+        f = r.json().get("fehler")
+    except (ValueError, AttributeError):
+        f = None
+    if f in ("schule", "instanz"):
+        return "Anmeldung passt nicht", "Schule oder Instanz passt nicht zur Anmeldung – bitte neu anmelden"
+    return "gesperrt", "vom Tracker gesperrt"
+
+
 def _fehlertext(r: requests.Response) -> str:
     try:
         f = r.json().get("fehler")
@@ -116,10 +129,8 @@ def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
             status = str(r.json().get("status", "unbekannt"))
         except (ValueError, AttributeError):
             return s["tracker_status"] or "unbekannt"
-    elif r.status_code == 401:
-        status = gestoppt = "Token ungültig"
-    elif r.status_code == 403:
-        status, gestoppt = "gesperrt", "vom Tracker gesperrt"
+    elif r.status_code in (401, 403):
+        status, gestoppt = _abgewiesen(r)
     else:
         return s["tracker_status"] or "unbekannt"
     with conn:
@@ -244,30 +255,32 @@ def senden(conn, school_id: int, key_file: str, heute: date, session=None) -> bo
         log.warning("Tracker Schule %s: %s", school_id, type(e).__name__)
         return False
     http = session or requests
-    angenommen, abgelehnt = 0, []
+    angenommen, abgelehnt, fehler = 0, [], []
     for m in liste:
         try:
             r = http.post(f"{url}/api/v2/meldung", json=m, timeout=TIMEOUT,
                           headers={"Authorization": f"Bearer {token}"})
         except Exception as e:  # Netz: nie den Token oder Details in den Text
-            _protokoll(conn, school_id, False, fehler=f"nicht gesendet ({type(e).__name__})")
+            fehler.append(f"nicht gesendet ({type(e).__name__})")
             log.warning("Tracker Schule %s: %s", school_id, type(e).__name__)
-            return False
+            break
         if r.status_code != 200:
-            _protokoll(conn, school_id, False, fehler=_fehlertext(r))
+            fehler.append(f"{m['erfassung']}: {_fehlertext(r)}")
             if r.status_code in (401, 403):
-                grund = "Token ungültig" if r.status_code == 401 else "vom Tracker gesperrt"
+                status, grund = _abgewiesen(r)
                 with conn:
                     conn.execute("update school set tracker_gestoppt=?, tracker_status=? where id=?",
-                                 (grund, "Token ungültig" if r.status_code == 401 else "gesperrt", school_id))
-            return False
+                                 (grund, status, school_id))
+            if r.status_code == 400:
+                continue  # nur diese Meldung fehlerhaft: die übrigen trotzdem senden
+            break
         try:
             d = r.json()
             angenommen += int(d.get("angenommen") or 0)
             abgelehnt += list(d.get("abgelehnt") or [])
         except (ValueError, TypeError, AttributeError):
-            _protokoll(conn, school_id, False, fehler="unerwartete Antwort des Trackers")
-            return False
-    _protokoll(conn, school_id, True, angenommen, len(abgelehnt),
-               "; ".join(f"{a.get('klasse')} {a.get('datum')}: {a.get('grund')}" for a in abgelehnt[:5]) or None)
-    return True
+            fehler.append(f"{m['erfassung']}: unerwartete Antwort des Trackers")
+    text = "; ".join(fehler + [f"{a.get('klasse')} {a.get('datum')}: {a.get('grund')}" for a in abgelehnt[:5]])
+    _protokoll(conn, school_id, not fehler, angenommen if angenommen or not fehler else None,
+               len(abgelehnt), text or None)
+    return not fehler

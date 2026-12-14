@@ -9,7 +9,7 @@
     {% for a in andere %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>{% endif %}
   <label>Name der Schule <input name="schule" value="{{ k.schule if k.schule != 'Meine Schule' else '' }}"></label>
   <label>Schulform <select name="schulform"><option value="">…</option>
-    {% for f in schulformen %}<option {% if k.schulform == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></label>
+    {% for f in schulformen %}<option {% if k.schulform and k.schulform | schulform_key == f | schulform_key %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></label>
   <label>Schulnummer (optional) <input name="schulnummer" value="{{ k.lanis_school_id }}"></label>
   <p class="actions"><button>Speichern</button> <a href="{{ url_for('web.index') }}">Später</a></p>
 </form>

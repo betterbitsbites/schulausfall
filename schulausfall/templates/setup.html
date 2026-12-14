@@ -8,7 +8,7 @@
     · Lanis {{ s.lanis_school_id }} · <a href="{{ url_for('web.zeitabschnitte', school_id=s.id) }}">Halbjahre</a>
     <form method="post" action="{{ url_for('web.setup_schule_edit', sid=s.id) }}" class="x">
       <select name="schulform" onchange="this.form.submit()"><option value="">Schulform …</option>
-        {% for f in schulformen %}<option {% if s.schulform == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+        {% for f in schulformen %}<option {% if s.schulform and s.schulform | schulform_key == f | schulform_key %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
       <noscript><button>ok</button></noscript></form>
     <form method="post" action="{{ url_for('web.setup_schule_loeschen', sid=s.id) }}" class="x"><button class="link danger">entfernen</button></form>
   </li>{% endfor %}</ul>

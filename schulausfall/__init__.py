@@ -34,6 +34,8 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(views_tracker.bp)
     app.register_blueprint(views_einrichten.bp)
     app.add_template_filter(_datum, "datum")
+    from .tracker import _schulform
+    app.add_template_filter(_schulform, "schulform_key")  # „Gymnasium“ und „gymnasium“ gleich behandeln
     try:
         from importlib.metadata import version
         ver = version("schulausfall")

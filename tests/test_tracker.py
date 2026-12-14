@@ -325,3 +325,32 @@ def test_meldungen_manuell(conn, schule, key_file):
     (m,) = tracker.meldungen(conn, 1, HEUTE)
     assert m["erfassung"] == "manuell" and m["instanz"] == "tr-1"
     assert [t["datum"] for t in m["klassen"][0]["tage"]] == ["2026-12-04", "2026-12-11"]
+
+
+@responses.activate
+def test_teilfehler_protokolliert_angenommene_und_sendet_weiter(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", klasse="07a")
+    _lanis_klasse(conn)
+    responses.post(f"{URL}/api/v2/meldung", status=400, json={"fehler": ["vp kaputt"]})
+    responses.post(f"{URL}/api/v2/meldung", json={"angenommen": 3, "abgelehnt": []})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert len(responses.calls) == 2
+    ok, angenommen, fehler = conn.execute("select ok, angenommen, fehler from tracker_sendung").fetchone()
+    assert (ok, angenommen) == (0, 3) and "vp: HTTP 400: vp kaputt" in fehler
+
+
+@responses.activate
+def test_403_schule_passt_nicht_ist_nicht_gesperrt(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    responses.post(f"{URL}/api/v2/meldung", status=403, json={"fehler": "schule"})
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    gestoppt, status = conn.execute("select tracker_gestoppt, tracker_status from school").fetchone()
+    assert "neu anmelden" in gestoppt and status != "gesperrt"
+
+
+def test_einrichtung_zeigt_auf_tracker_seite_gespeicherte_schulform(eltern, conn_app):
+    conn_app.execute("insert into school(id,name,lanis_school_id,schulform) values (1,'Musterschule','9999','berufliche_schule')")
+    conn_app.commit()
+    html = eltern.get("/setup/schule").get_data(as_text=True)
+    assert "<option selected>Berufliche Schule</option>" in html
