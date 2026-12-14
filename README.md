@@ -93,6 +93,9 @@ Dann werden die Untis-Vertretungspläne der **ganzen Schule** abgerufen – ohne
   Raumvertretung und Klausur zählen nicht. Unbekannte Arten werden „unklar“, Fachkürzel bekommen einen
   Vorschlag (`E`, `Q1E_LK02` → englisch) – beides unter **DSBmobile → Arten und Fächer** prüfen.
   Fächer, die kein Unterricht sind (z. B. `GTAB` = Ganztagsangebot), auf **ignorieren** stellen.
+- Gezählt werden Klassenstunden: Mehrere Kurse einer Klasse in derselben Stunde (Religion/Ethik, WPU-Band)
+  zählen einmal, mit der schwersten Kategorie. Untis führt einen klassenübergreifenden Kurs bei jeder Klasse,
+  aus der jemand teilnimmt; er zählt bei jeder dieser Klassen, weil deren Schüler betroffen sind.
 - Ein Tag zählt nur, wenn am Tag selbst abgerufen wurde; verpasste Tage bleiben unbekannt.
 - Das Klassenverzeichnis wächst automatisch aus dem Plan; Lücken werden ergänzt (08e → 08a–08d).
 - Seite **Schule:** Ausfall je Klasse und Stufe.

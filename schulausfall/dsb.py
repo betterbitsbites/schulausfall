@@ -257,13 +257,20 @@ def _verzeichnis(conn, school_id: int, jahr: str):
                            order by stufe is null, stufe, name""", (school_id, jahr)).fetchall()
 
 
+# Mehrere Einträge einer Klasse in derselben Stunde: es zählt die schwerste Kategorie (wie im Tracker)
+SCHWERE = ("ausfall", "ausfall_betreuung", "ausfall_vertretung", "unklar", "nicht_melden")
+
+
 def auswertung(conn, school_id: int, von: date, bis: date) -> dict:
-    """Kurszeilen je Klasse und Kategorie über abgedeckte Tage (Klassen aus dem Verzeichnis)."""
+    """Klassenstunden je Klasse und Kategorie über abgedeckte Tage (Klassen aus dem Verzeichnis)."""
     klassen = {r["name"]: {"stufe": r["stufe"], "ergaenzt": bool(r["ergaenzt"]), **{k: 0 for k in KATEGORIEN}}
                for r in _verzeichnis(conn, school_id, schuljahr(von))}
+    je_stunde: dict[tuple, list[str]] = {}
     for e in _eintraege(conn, school_id, von, bis):
         if e["klasse"] in klassen:
-            klassen[e["klasse"]][e["kategorie"]] += 1
+            je_stunde.setdefault((e["klasse"], e["datum"], e["stunde"]), []).append(e["kategorie"])
+    for (klasse, _d, _s), kats in je_stunde.items():  # parallele Kurse einer Klasse = eine Klassenstunde
+        klassen[klasse][next(k for k in SCHWERE if k in kats)] += 1
     return {"tage": len(_abgedeckte_tage(conn, school_id, von, bis)), "klassen": klassen}
 
 

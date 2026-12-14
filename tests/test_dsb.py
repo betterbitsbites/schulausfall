@@ -87,7 +87,7 @@ def test_auswertung_zaehlt_nur_abgedeckte_tage(conn, schule):
     a = dsb.auswertung(conn, 1, date(2026, 12, 1), date(2026, 12, 31))
     assert a["tage"] == 1
     k = a["klassen"]
-    assert k["08a"]["ausfall_vertretung"] == 3 and k["08a"]["ausfall_betreuung"] == 1   # Raum-Vtr. zählt nicht
+    assert k["08a"]["ausfall_vertretung"] == 2 and k["08a"]["ausfall_betreuung"] == 1   # Raum-Vtr. zählt nicht
     assert k["07d"]["ausfall"] == 2 and k["08e"]["unklar"] == 1 and k["Q1"]["ausfall"] == 1  # Klausur zählt nicht
     assert k["08b"]["ausfall"] == 0 and k["08b"]["stufe"] == 8
 
@@ -222,10 +222,11 @@ def test_andere_klassennamen_bleiben_erhalten(conn, schule):
     assert "AG" not in k
 
 
-def test_gleiche_parallelkurse_zaehlen_einzeln(conn, schule):
+def test_gleiche_parallelkurse_gespeichert_aber_eine_klassenstunde(conn, schule):
     d = date(2026, 12, 10)
     dsb.speichern(conn, 1, [_tag(d, [("05a", 5, "Entfall", "SPO"), ("05a", 5, "Entfall", "SPO")])], datetime(2026, 12, 10, 15, 30))
-    assert dsb.auswertung(conn, 1, d, d)["klassen"]["05a"]["ausfall"] == 2
+    assert conn.execute("select count(*) from dsb_eintrag where klasse='05a'").fetchone()[0] == 2
+    assert dsb.auswertung(conn, 1, d, d)["klassen"]["05a"]["ausfall"] == 1
 
 
 def test_begriffe_aus_dem_meldeformat_vorbelegt(conn):
@@ -261,3 +262,21 @@ def test_abrufen_ohne_seiten_meldet_diagnose(conn, schule, key_file):
         diagnose = "0 Pläne"
     assert dsb.abrufen(conn, 1, key_file, lambda u, p: Leer(u, p, [])) is False
     assert "0 Pläne" in conn.execute("select fehler from dsb_abruf").fetchone()[0]
+
+
+def test_auswertung_zaehlt_klassenstunden(conn, schule):
+    """Parallele Kurse einer Klasse in derselben Stunde (WPU-Band) zählen als eine Klassenstunde."""
+    d = "2026-12-15"
+    jahr = dsb.schuljahr(date(2026, 12, 15))
+    conn.execute("insert into dsb_tag(school_id, datum, abgerufen_am, am_tag) values (1,?,?,1)", (d, d))
+    conn.execute("insert or ignore into dsb_klasse(school_id, schuljahr, name, stufe) values (1,?,'10b',10),(1,?,'10c',10)",
+                 (jahr, jahr))
+    zeilen = [("10b", 1, "Vertretung", "WPU"), ("10b", 1, "Vertretung", "WPU"), ("10b", 1, "Vertretung", "WU AngChem"),
+              ("10b", 2, "Vertretung", "WPU"), ("10b", 2, "Entfall", "WU AngChem"),
+              ("10c", 1, "Vertretung", "WU AngChem")]
+    conn.executemany("insert into dsb_eintrag(school_id, datum, klasse, stunde, art, fach) values (1,?,?,?,?,?)",
+                     [(d, *z) for z in zeilen])
+    conn.commit()
+    k = dsb.auswertung(conn, 1, date(2026, 12, 1), date(2026, 12, 31))["klassen"]
+    assert k["10b"]["ausfall_vertretung"] == 1 and k["10b"]["ausfall"] == 1   # Stunde 2: schwerste Kategorie
+    assert k["10c"]["ausfall_vertretung"] == 1
