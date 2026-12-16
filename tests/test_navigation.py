@@ -25,7 +25,8 @@ def test_menue_eltern(app, n):
         m = navigation.menue(n, {"role": "eltern", "student_id": None})
     assert titel(m) == [("Musterschule", "lanis"), ("Musterschule", "dsb"), ("Zweite Schule", "manuell")]
     lanis = m[0]
-    assert [t for t, _ in lanis["links"]] == ["Heute/Morgen", "Fächer", "Statistik"]
+    assert [t for t, _ in lanis["links"]] == ["Heute/Morgen", "Stundenplan 09a", "Fächer", "Statistik"]
+    assert lanis["links"][1][1] == "/plan/1"
     assert lanis["links"][0][1] == "/?schule=1&art=lanis"
     assert [t for t, _ in m[1]["links"]] == ["Schule"]
 

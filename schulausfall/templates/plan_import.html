@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_raster.html" import raster %}
+{% from "_raster.html" import raster with context %}
 {% block content %}
 <h1>Import Stundenplan {{ klasse.name }}</h1>
 {% if error %}<p class="error">{{ error }}</p>

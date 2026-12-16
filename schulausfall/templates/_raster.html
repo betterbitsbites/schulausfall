@@ -1,5 +1,15 @@
+{# Auf dem Handy: ein Tag je Reiter (ohne JavaScript, per Radioknopf); sonst die Wochentabelle. #}
+{% macro wochentabs(tage, name='_tag') %}
+<div class="wochentabs nur-schmal">
+  {% for t in tage %}<input type="radio" name="{{ name }}" id="{{ name }}-{{ loop.index0 }}"{% if loop.index0 == wochentag_heute %} checked{% endif %}>{% endfor %}
+  <div class="reiter">{% for t in tage %}<label for="{{ name }}-{{ loop.index0 }}">{{ t }}</label>{% endfor %}</div>
+  {% for t in tage %}<div class="tafel">{{ caller(loop.index0) }}</div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
 {% macro raster(stunden, grid, tage, edit=False, zelle_url=None) %}
-<div class="scroll"><table class="raster">
+<div class="scroll nur-breit"><table class="raster">
   <thead><tr><th></th>{% for t in tage %}<th>{{ t }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for s in stunden %}
@@ -20,4 +30,17 @@
   {% endfor %}
   </tbody>
 </table></div>
+{% call(t) wochentabs(tage) %}
+<table class="tagesplan"><tbody>
+  {% for s in stunden %}{% set es = grid.get((t, s), []) %}{% if es or zelle_url %}
+  <tr><th>{{ s }}</th><td>
+    {% if zelle_url %}<a class="zelle{% if es %} voll{% endif %}" href="{{ zelle_url }}?wt={{ t }}&amp;st={{ s }}">
+      {% for e in es %}{{ e.kurs }}{% if not loop.last %}<br>{% endif %}{% else %}+{% endfor %}</a>
+    {% else %}{% for e in es %}<div class="kurs">{{ e.kurs }}{% if e.raum %} <span class="muted">{{ e.raum }}</span>{% endif %}
+      {% if edit %}<form method="post" class="x"><input type="hidden" name="aktion" value="loeschen">
+        <input type="hidden" name="entry_id" value="{{ e.id }}"><button class="link" title="entfernen">×</button></form>{% endif %}</div>{% endfor %}
+    {% endif %}</td></tr>
+  {% endif %}{% endfor %}
+</tbody></table>
+{% endcall %}
 {% endmacro %}

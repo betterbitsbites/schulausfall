@@ -14,7 +14,7 @@
 </p>
 {% endif %}
 {% if lessons %}
-<table>
+<table class="stunden tagstunden">
   <thead><tr><th>Std.</th><th>Zeit</th><th>Fach</th><th>Status</th><th>Grund</th>{% if g.user.role == 'eltern' %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for l in lessons %}
@@ -26,7 +26,7 @@
       {% else %}{{ faecher.get(l.fach_key, l.kurs) }} <span class="muted">{{ l.kurs }}</span>{% endif %}</td>
     <td>{{ "findet statt mit Vertretung" if l.status == "vertretung" else l.status }}{% if l.ungemeldet %} <span class="muted">(nicht gemeldet)</span>{% endif %}{% if l.vorab %} <span class="muted">(Vorabstand)</span>{% endif %}
       {% if l.art_ungeprueft %} <span class="muted">(Art ungeprüft)</span>{% endif %}</td>
-    <td>{{ l.grund }}{% if l.quelle == 'manuell' %} <span class="muted">(Eintrag)</span>{% elif l.quelle == 'lanis_kalender' %} <span class="muted">(Lanis-Kalender)</span>{% elif l.quelle == 'lanis' %} <span class="muted">(Lanis)</span>{% endif %}</td>
+    <td>{{ l.grund }}{% if l.quelle == 'manuell' %} <span class="muted">(Eintrag)</span>{% elif l.quelle == 'lanis_kalender' %} <span class="muted">(Lanis-Kalender)</span>{% elif l.quelle == 'lanis' %} <span class="muted">(Lanis-Anwesenheit)</span>{% elif l.quelle == 'vp' %} <span class="muted">(Lanis)</span>{% endif %}</td>
     {% if g.user.role == 'eltern' %}<td><a href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), stunde=l.stunde) }}">eintragen</a></td>{% endif %}
   </tr>
   {% endfor %}

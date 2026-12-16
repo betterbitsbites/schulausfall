@@ -23,7 +23,6 @@ label.check input { display:inline; width:auto; }
 form.inline { display:flex; flex-wrap:wrap; gap:.5rem; }
 form.inline input, form.inline select { padding:.45rem; }
 button, .button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:.5rem .9rem; font:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
-@media (max-width:600px) { th:nth-child(4), td:nth-child(4) { display:none; } }
 .scroll { overflow-x:auto; }
 table.raster td { min-width:7rem; font-size:.9rem; }
 table.raster .kurs { white-space:nowrap; }
@@ -76,11 +75,49 @@ a.zelle { display:flex; align-items:center; justify-content:center; min-height:4
 a.zelle.voll { background:#d3e4fa; color:var(--fg); }
 .faecherwahl { display:grid; grid-template-columns:repeat(auto-fill, minmax(9rem, 1fr)); gap:.5rem; }
 .faecherwahl button { min-height:48px; }
+.blaettern { display:flex; gap:1rem; flex-wrap:wrap; align-items:center; }
+.blaettern a { padding:.5rem 0; }
+/* Stundenplan: auf dem Handy ein Tag je Reiter statt der breiten Wochentabelle */
+.nur-schmal { display:none; }
+.wochentabs > input { position:absolute; opacity:0; pointer-events:none; }
+.reiter { display:flex; gap:.25rem; margin:.5rem 0; }
+.reiter label { flex:1; margin:0; padding:.6rem 0; min-height:44px; text-align:center; font-weight:600;
+  border-radius:6px; background:#eef0f3; cursor:pointer; }
+.tafel { display:none; }
+.wochentabs > input:nth-of-type(1):checked ~ .tafel:nth-of-type(2), .wochentabs > input:nth-of-type(2):checked ~ .tafel:nth-of-type(3),
+.wochentabs > input:nth-of-type(3):checked ~ .tafel:nth-of-type(4), .wochentabs > input:nth-of-type(4):checked ~ .tafel:nth-of-type(5),
+.wochentabs > input:nth-of-type(5):checked ~ .tafel:nth-of-type(6) { display:block; }
+.wochentabs > input:nth-of-type(1):checked ~ .reiter label:nth-child(1), .wochentabs > input:nth-of-type(2):checked ~ .reiter label:nth-child(2),
+.wochentabs > input:nth-of-type(3):checked ~ .reiter label:nth-child(3), .wochentabs > input:nth-of-type(4):checked ~ .reiter label:nth-child(4),
+.wochentabs > input:nth-of-type(5):checked ~ .reiter label:nth-child(5) { background:var(--accent); color:#fff; }
+.wochentabs > input:nth-of-type(1):focus-visible ~ .reiter label:nth-child(1), .wochentabs > input:nth-of-type(2):focus-visible ~ .reiter label:nth-child(2),
+.wochentabs > input:nth-of-type(3):focus-visible ~ .reiter label:nth-child(3), .wochentabs > input:nth-of-type(4):focus-visible ~ .reiter label:nth-child(4),
+.wochentabs > input:nth-of-type(5):focus-visible ~ .reiter label:nth-child(5) { outline:2px solid var(--fg); }
+table.tagesplan th { width:2rem; }
+table.tagesplan a.zelle { justify-content:flex-start; padding:.3rem .75rem; }
 @media (max-width:600px) {
   main { padding:.6rem; }
-  table.stunden tr { display:grid; grid-template-columns:2rem 1fr; padding:.4rem 0; border-bottom:1px solid var(--line); }
-  table.stunden td { border:0; padding:.1rem .3rem; }
-  table.stunden td:nth-child(n+3) { grid-column:2; font-size:.9rem; }
-  table.stunden td:nth-child(4) { display:block; color:var(--muted); }
+  h1 { font-size:1.25rem; }
+  .card { padding:.75rem; margin:.75rem 0; }
+  .nur-breit { display:none; } .nur-schmal { display:block; }
+  /* breite Tabellen seitlich wischen, statt die ganze Seite zu verbreitern */
+  main table:not(.stunden):not(.kalender):not(.tagesplan):not(.startplan) { display:block; overflow-x:auto; }
+  /* Startseite: eine Zeile je Stunde – Stunde, Fach, Status; Grund darunter */
+  table.stunden tr { display:grid; grid-template-columns:1.6rem 1fr auto; column-gap:.4rem; padding:.35rem 0;
+    border-bottom:1px solid var(--line); }
+  table.stunden td { border:0; padding:0; }
+  table.stunden td:nth-child(3) { text-align:right; font-size:.85rem; }
+  table.stunden td:nth-child(3) .herkunft { display:block; font-size:.75rem; }
+  table.stunden td:nth-child(4) { grid-column:2 / 4; font-size:.85rem; }
+  table.stunden td:empty { display:none; }
+  /* Tagesansicht: Zeit ausblenden, Fach-Knopf breit, Grund und „eintragen“ darunter */
+  table.tagstunden thead { display:none; }
+  table.tagstunden td:nth-child(2) { display:none; }
+  table.tagstunden td:nth-child(3) { grid-row:span 2; text-align:left; font-size:1rem; }
+  table.tagstunden td:nth-child(3) .tipp { width:100%; min-width:0; }
+  table.tagstunden td:nth-child(4) { grid-column:auto; text-align:right; font-size:.85rem; }
+  table.tagstunden td:nth-child(6) { grid-column:3; text-align:right; font-size:.85rem; }
+  table.tagstunden td:nth-child(5) { grid-column:2 / 4; grid-row:3; font-size:.85rem; }
 }
+details.fach > summary { font-size:1.05rem; }
 .umschalter .button { margin-left:.3rem; }

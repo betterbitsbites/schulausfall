@@ -24,6 +24,23 @@ class Lesson:
     ungemeldet: bool = False  # manuelle Klasse: nichts gemeldet -> gilt als stattgefunden
 
 
+QUELLE_TEXT = {"vp": "Lanis", "manuell": "Eintrag", "lanis_kalender": "Lanis-Kalender",
+               "lanis": "Lanis-Anwesenheit"}
+
+
+def herkunft(l: Lesson) -> str:
+    """Woher die Angabe zur Stunde stammt, kurz für die Anzeige in Klammern."""
+    if l.ungemeldet:
+        return "nichts gemeldet"
+    if l.quelle:
+        text = QUELLE_TEXT[l.quelle]
+    elif l.status == "stattgefunden":
+        text = "Lanis"  # Vertretungsplan abgerufen, kein Eintrag für die Stunde
+    else:
+        return ""
+    return text + (", Vorabstand" if l.vorab else "")
+
+
 def plan_version_for(conn, klasse_id: int, day: date):
     return conn.execute("""select * from plan_version where klasse_id=? and gueltig_ab<=?
                            order by gueltig_ab desc limit 1""", (klasse_id, day.isoformat())).fetchone()

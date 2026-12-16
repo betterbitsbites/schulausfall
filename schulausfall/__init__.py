@@ -41,7 +41,7 @@ def create_app(overrides: dict | None = None) -> Flask:
         ver = version("schulausfall")
     except Exception:  # pragma: no cover
         ver = "dev"
-    app.context_processor(lambda: {"version": ver})
+    app.context_processor(lambda: {"version": ver, "wochentag_heute": _wochentag_heute()})
 
     @app.context_processor
     def _ungeprueft():
@@ -59,12 +59,21 @@ def create_app(overrides: dict | None = None) -> Flask:
         return {"n_ungeprueft": conn.execute("select count(*) from art_mapping where geprueft=0").fetchone()[0],
                 "zuordnung_offen": offen,
                 "menue": navigation.menue(conn, g.user), "einrichten_hinweis": navigation.einrichten_hinweis(conn)}
+    from .status import herkunft
+    app.add_template_filter(herkunft, "herkunft")
     from .unterricht_parser import anwesenheit_text
     app.add_template_filter(anwesenheit_text, "anwesenheit")
     maske = PanelTokenMaske()
     app.logger.addFilter(maske)
     logging.getLogger("werkzeug").addFilter(maske)
     return app
+
+
+def _wochentag_heute() -> int:
+    """Reiter des Stundenplans auf dem Handy: heute, am Wochenende Montag."""
+    from .web import heute
+    wt = heute().weekday()
+    return wt if wt < 5 else 0
 
 
 class PanelTokenMaske(logging.Filter):

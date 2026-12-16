@@ -35,8 +35,9 @@
   <option value="">alle Fächer</option>{% for k, name in optionen %}<option value="{{ k }}" {% if k == fach_filter %}selected{% endif %}>{{ name }} ({{ k }})</option>{% endfor %}
 </select></label><noscript><button>Anzeigen</button></noscript></form>
 {% for f in faecher %}
-<div class="card">
-  <h2>{{ f.fach }} <span class="muted">({{ f.kurs }})</span></h2>
+{% set n_aus = f.lessons | selectattr('status', 'equalto', 'ausgefallen') | list | length %}
+<details class="card fach"{% if fach_filter or faecher|length == 1 %} open{% endif %}>
+  <summary>{{ f.fach }} <span class="muted">({{ f.kurs }})</span>{% if n_aus %} <span class="st-ausgefallen">· {{ n_aus }}× ausgefallen</span>{% endif %}</summary>
   <div class="zwei">
     <div><h3>Letzte Stunden</h3>
       {% if f.lessons %}<ul>{% for l in f.lessons %}<li>{{ l.datum | datum }} {{ l.stunde }}. Std. –
@@ -48,6 +49,6 @@
         {% set anw = e.anwesenheit | anwesenheit %}{% if anw and anw not in ('anwesend', 'nicht erfasst') %}<span class="st-gefehlt">{{ anw }}</span>{% endif %}</li>{% endfor %}</ul>
       {% elif not f.lanis %}<p class="muted">kein Lanis-Kurs zugeordnet</p>{% else %}<p class="muted">keine Einträge</p>{% endif %}</div>
   </div>
-</div>
+</details>
 {% else %}<p>Keine Belegung – bitte zuerst die Belegung festlegen.</p>{% endfor %}
 {% endblock %}

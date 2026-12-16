@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_raster.html" import raster %}
+{% from "_raster.html" import raster with context %}
 {% block content %}
 <h1>Stundenplan {{ klasse.name }} – gültig ab {{ v.gueltig_ab | datum }}</h1>
 <p><a href="{{ url_for('plan.plan', kid=klasse.id) }}">← zurück</a></p>

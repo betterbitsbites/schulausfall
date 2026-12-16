@@ -31,9 +31,15 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/betterbitsbites/schulaus
 ## Bedienung
 
 Das Menü richtet sich nach den eingerichteten Zugängen: je Schule ein Eintrag für **Lanis**
-(Heute/Morgen, Fächer, Statistik), **DSBmobile** (Auswertung der ganzen Schule) und **Von Hand**
-(Heute/Morgen zum Antippen, Statistik). Auf dem Handy klappt es über **☰ Menü** auf. Mit mehreren
-Schulen zeigt die Startseite je Eintrag eine Kachel mit den Ausfällen heute und am nächsten Schultag.
+(Heute/Morgen, Stundenplan, Fächer, Statistik), **DSBmobile** (Auswertung der ganzen Schule) und
+**Von Hand** (Heute/Morgen zum Antippen, Stundenplan, Statistik). Auf dem Handy klappt es über
+**☰ Menü** auf. Mit mehreren Schulen zeigt die Startseite je Eintrag eine Kachel mit den Ausfällen heute
+und am nächsten Schultag.
+
+**Heute/Morgen** zeigt je Kind den Tag und den nächsten Schultag; mit ← und → blättert man tageweise
+zurück und vor. Hinter jedem Status steht klein, woher die Angabe stammt (Lanis, Lanis-Kalender,
+Lanis-Anwesenheit, Eintrag, Vorabstand). Auf dem Handy zeigt der Stundenplan einen Tag je Reiter
+(Mo–Fr, heute vorgewählt), breite Tabellen lassen sich seitlich wischen.
 
 **Einrichten**:
 - **Zugänge** mit Status des letzten Abrufs (ein rotes „!“ am Menü zeigt einen Fehler). Je Zugang:

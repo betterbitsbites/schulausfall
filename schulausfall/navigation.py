@@ -31,10 +31,15 @@ def menue(conn, user) -> list[dict]:
                     continue
                 links = [("Schule", url_for("dsb.schule", sid=s["id"]))]
             else:
-                if not kinder(conn, s["id"], art, eigenes):
+                ks = kinder(conn, s["id"], art, eigenes)
+                if not ks:
                     continue
                 q = {"schule": s["id"], "art": art}
                 links = [("Heute/Morgen", url_for("web.index", **q))]
+                if eltern:
+                    klassen = conn.execute(f"""select id, name from klasse where id in ({','.join('?' * len(ks))})
+                                              order by name""", [k["klasse_id"] for k in ks]).fetchall()
+                    links += [(f"Stundenplan {k['name']}", url_for("plan.plan", kid=k["id"])) for k in klassen]
                 if art == "lanis":
                     links.append(("Fächer", url_for("faecher.start", **q)))
                 links.append(("Statistik", url_for("stats.start", **q)))

@@ -37,6 +37,13 @@ def naechster_schultag(d: date) -> date:
     return d
 
 
+def vorheriger_schultag(d: date) -> date:
+    d -= timedelta(days=1)
+    while d.weekday() > 4:
+        d -= timedelta(days=1)
+    return d
+
+
 def _latest_days(conn, klasse_id: int):
     f = conn.execute("""select * from vp_fetch where klasse_id=? and ok=1
                         order by fetched_at desc, id desc limit 1""", (klasse_id,)).fetchone()
@@ -84,14 +91,22 @@ def index():
     else:
         studs = conn.execute(sql + " order by st.name").fetchall()
     data = [(k, *_latest_days(conn, k["id"])) for k in klassen]
-    d0 = heute()
+    try:
+        d0 = date.fromisoformat(request.args["tag"]) if request.args.get("tag") else heute()
+    except ValueError:
+        abort(400)
     tage = [d0, naechster_schultag(d0)]
+    q = {k: request.args[k] for k in ("schule", "art") if request.args.get(k)}
+    blaettern = {"zurueck": (vorheriger_schultag(d0), url_for("web.index", **q, tag=vorheriger_schultag(d0).isoformat())),
+                 "heute": url_for("web.index", **q),
+                 "vor": (tage[1], url_for("web.index", **q, tag=tage[1].isoformat()))}
     from .views_plan import offene_belegung
     schueler = [(s, [(d, day_lessons(conn, s["klasse_id"], d, s["id"])) for d in tage],
                  g.user["role"] == "eltern" and offene_belegung(conn, s)) for s in studs]
     from .views_einrichten import angaben_offen as _angaben_offen
     angaben_offen = g.user["role"] == "eltern" and _angaben_offen(conn)
-    return render_template("index.html", data=data, schueler=schueler, faecher=FAECHER, angaben_offen=angaben_offen)
+    return render_template("index.html", data=data, schueler=schueler, faecher=FAECHER, angaben_offen=angaben_offen,
+                           blaettern=blaettern, heute_d=heute(), morgen_d=naechster_schultag(heute()))
 
 
 def _kacheln(conn, eintraege):
