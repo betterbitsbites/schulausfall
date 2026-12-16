@@ -37,7 +37,8 @@ Das Menü richtet sich nach den eingerichteten Zugängen: je Schule ein Eintrag 
 und am nächsten Schultag.
 
 **Heute/Morgen** zeigt je Kind den Tag und den nächsten Schultag; mit ← und → blättert man tageweise
-zurück und vor. Hinter jedem Status steht klein, woher die Angabe stammt (Lanis, Lanis-Kalender,
+zurück und vor. Ein Fach antippen meldet es als ausgefallen (erneut tippen nimmt es zurück) – auch bei
+Lanis, wenn etwas ausfällt, das nicht im Vertretungsplan steht. Hinter jedem Status steht klein, woher die Angabe stammt (Lanis, Lanis-Kalender,
 Lanis-Anwesenheit, Eintrag, Vorabstand). Auf dem Handy zeigt der Stundenplan einen Tag je Reiter
 (Mo–Fr, heute vorgewählt), breite Tabellen lassen sich seitlich wischen.
 

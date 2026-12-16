@@ -195,4 +195,7 @@ def tippen(ziel, datum):
                             kurs, art, grund, created_at) values ('klasse',?,?,?,?,?,?,'ausfall',?,?)""",
                          (z["klasse_id"], d, d, stunde, stunde, kurs, TIPP_GRUND,
                           datetime.now().isoformat(timespec="seconds")))
+    zurueck = request.form.get("zurueck", "")
+    if zurueck.startswith("/") and not zurueck.startswith("//") and "\\" not in zurueck:
+        return redirect(zurueck)  # z. B. zurück zur Startseite
     return redirect(url_for("kalender.tag", ziel=z["ziel"], datum=d))

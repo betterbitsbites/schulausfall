@@ -7,6 +7,7 @@
 <p class="blaettern"><a href="{{ vt_url }}">← {{ vt | datum }}</a>
   {% if schueler[0][1][0][0] != heute_d %}<a href="{{ blaettern.heute }}">heute</a>{% endif %}
   <a href="{{ nt_url }}">{{ nt | datum }} →</a></p>{% endif %}
+{% if schueler and g.user.role == 'eltern' %}<p class="muted">Fällt etwas aus, das nicht im Vertretungsplan steht? Fach antippen; erneut tippen nimmt es zurück.</p>{% endif %}
 {% for s, tage, offen in schueler %}
 <section>
   <h1>{{ s.name }} <span class="muted">{{ s.klasse }}</span></h1>
@@ -21,7 +22,11 @@
       {% else %}<span class="muted">{{ ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][day.weekday()] }}</span>{% endif %}</h2>
     {% if lessons %}
     <table class="stunden"><tbody>
-      {% for l in lessons %}<tr class="st-{{ l.status }}"><td>{{ l.stunde }}</td><td>{{ faecher.get(l.fach_key, l.kurs) }}</td>
+      {% for l in lessons %}<tr class="st-{{ l.status }}"><td>{{ l.stunde }}</td><td>{% if g.user.role == 'eltern' %}<form method="post" class="x" action="{{ url_for('kalender.tippen', ziel='s' ~ s.id, datum=day.isoformat()) }}">
+          <input type="hidden" name="stunde" value="{{ l.stunde }}"><input type="hidden" name="kurs" value="{{ l.kurs }}">
+          <input type="hidden" name="zurueck" value="{{ request.full_path.rstrip('?') }}">
+          <button class="tipp klein" title="Antippen: fällt aus / zurücknehmen">{{ faecher.get(l.fach_key, l.kurs) }}</button></form>
+        {% else %}{{ faecher.get(l.fach_key, l.kurs) }}{% endif %}</td>
         <td>{{ l.status }}{% if l | herkunft %} <span class="muted herkunft">({{ l | herkunft }})</span>{% endif %}</td><td>{{ l.grund }}</td></tr>{% endfor %}
     </tbody></table>
     {% else %}<p class="muted">Kein Unterricht erfasst.</p>{% endif %}

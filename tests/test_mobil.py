@@ -66,3 +66,21 @@ def test_raster_reiter_fuer_handy(eltern, kind):
         html = eltern.get("/plan/version/1").get_data(as_text=True)
     assert html.count('class="tafel"') == 5
     assert "WPU Latein" in html.split('class="wochentabs')[1]
+
+
+def test_startseite_fach_antippen_auch_bei_lanis(eltern, kind, monkeypatch):
+    monkeypatch.setattr(web, "heute", lambda: date(2026, 12, 16))
+    kind.execute("update student set lanis_user='k' where id=1")
+    kind.execute("insert into vp_fetch(id,klasse_id,fetched_at,ok) values (1,1,'2026-12-16T07:00:00',1)")
+    kind.execute("insert into vp_day(id,fetch_id,day,relative) values (1,1,'2026-12-16','heute')")
+    kind.commit()
+    html = eltern.get("/?tag=2026-12-16").get_data(as_text=True)
+    assert 'action="/tag/s1/2026-12-16/tippen"' in html and 'class="tipp' in html
+    r = eltern.post("/tag/s1/2026-12-16/tippen", data={"stunde": "1", "kurs": "WPU Latein", "zurueck": "/?tag=2026-12-16"})
+    assert r.headers["Location"].endswith("/?tag=2026-12-16")
+    assert "ausgefallen" in eltern.get("/?tag=2026-12-16").get_data(as_text=True)
+
+
+def test_tippen_zurueck_nur_lokal(eltern, kind):
+    r = eltern.post("/tag/s1/2026-12-16/tippen", data={"stunde": "1", "kurs": "WPU Latein", "zurueck": "//boese.example"})
+    assert "boese" not in r.headers["Location"]

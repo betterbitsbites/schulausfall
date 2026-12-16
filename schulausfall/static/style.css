@@ -48,6 +48,7 @@ tr.summe td { font-weight:bold; border-top:2px solid #999; }
 .hinweis-rot { display:inline-block; min-width:1.1em; padding:0 .3em; border-radius:1em; background:#d9534f; color:#fff;
   font-size:.75em; font-weight:bold; text-align:center; }
 button.tipp { background:var(--card); color:inherit; border:1px solid var(--line); min-height:2.75rem; min-width:7rem; text-align:left; }
+button.tipp.klein { min-height:2.5rem; min-width:0; width:100%; padding:.3rem .6rem; }
 tr.st-ausgefallen button.tipp { background:#fbd5d1; border-color:var(--bad); }
 /* Hauptmenü: auf dem Handy per Knopf aufklappbar (ohne JavaScript), auf breiten Bildschirmen als Leiste */
 .menue-schalter { position:absolute; opacity:0; pointer-events:none; }
