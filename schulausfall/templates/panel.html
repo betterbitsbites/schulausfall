@@ -1,22 +1,48 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="300"><title>Schulausfall</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<style>body{margin:.5rem} .card{margin:.4rem 0} h2{font-size:1rem;margin:.2rem 0} table{width:100%}</style></head>
+<style>
+:root { --fg:#1d2330; --muted:#667085; --bg:#fff; --line:#e3e6ea; --bad:#b42318; --badbg:#fdecea;
+        --ok:#067647; --okbg:#e7f6ec; --info:#1d5fb4; --warn:#b8650a; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6e8eb; --muted:#98a2b3; --bg:#1c1c1c; --line:#33373d; --bad:#f97066; --badbg:#3a1d1b;
+          --ok:#47cd89; --okbg:#173326; --info:#84adff; --warn:#fdb022; }
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:.5rem .6rem; font:15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+       color:var(--fg); background:var(--bg); }
+a { color:var(--info); }
+.kind + .kind { margin-top:.6rem; padding-top:.5rem; border-top:1px solid var(--line); }
+.name { font-weight:700; } .muted { color:var(--muted); font-weight:400; }
+.tag { margin-top:.35rem; }
+.kopf { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+.pill { flex:none; font-size:.8rem; font-weight:600; padding:.05rem .45rem; border-radius:999px; white-space:nowrap; }
+.pill.ok { color:var(--ok); background:var(--okbg); } .pill.bad { color:var(--bad); background:var(--badbg); }
+ul { list-style:none; margin:.15rem 0 0; padding:0; }
+li { display:grid; grid-template-columns:2.6rem 1fr auto; column-gap:.4rem; padding:.1rem 0; }
+li .st { font-variant-numeric:tabular-nums; color:var(--muted); }
+li .fach { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+li .grund { grid-column:2 / 4; font-size:.8rem; color:var(--muted); }
+.ausgefallen .was { color:var(--bad); font-weight:600; } .vertretung .was { color:var(--info); } .gefehlt .was { color:var(--warn); }
+.fuss { margin-top:.5rem; font-size:.8rem; } .klein { font-size:.75rem; }
+</style></head>
 <body>
-{% if fehler %}<p class="error">Zugangsschlüssel ungültig oder widerrufen.</p>{% else %}
+{% if fehler %}<p>Zugangsschlüssel ungültig oder widerrufen.</p>{% else %}
 {% for s in daten %}
-<div class="card"><strong>{{ s.schueler }}</strong> <span class="muted">{{ s.klasse }}</span>
+<section class="kind"><span class="name">{{ s.schueler }}</span> <span class="muted">{{ s.klasse }}</span>
   {% for t in s.tage %}
-  <h2>{{ t.relativ }} {{ t.datum | datum }}{% if t.vorab %} <span class="muted">(Vorabstand)</span>{% endif %} –
-    {% if t.ausfaelle %}<span class="st-ausgefallen">{{ t.ausfaelle }} Ausfall{{ "" if t.ausfaelle == 1 else "e" }}</span>{% else %}kein Ausfall{% endif %}</h2>
-  {% if t.stunden %}<table><tbody>{% for l in t.stunden %}{% if l.status != 'stattgefunden' and l.status != 'unbekannt' %}
-    <tr class="st-{{ l.status }}"><td>{{ l.stunde }}.</td><td>{{ l.fach }}</td>
-      <td>{{ "mit Vertretung" if l.status == "vertretung" else l.status }}</td><td>{{ l.grund }}</td></tr>{% endif %}{% endfor %}
-  </tbody></table>{% endif %}
+  <div class="tag">
+    <div class="kopf"><span><strong>{{ t.label }}</strong>{% if t.label %} · {% endif %}{{ t.datum }}{% if t.vorab %} <span class="muted klein">(Vorabstand)</span>{% endif %}</span>
+      {% if t.ausfaelle %}<span class="pill bad">{{ t.ausfaelle }} {{ "Stunde fällt" if t.ausfaelle == 1 else "Stunden fallen" }} aus</span>
+      {% else %}<span class="pill ok">kein Ausfall</span>{% endif %}</div>
+    {% if t.zeilen %}<ul>{% for z in t.zeilen %}
+      <li class="{{ z.status }}"><span class="st">{{ z.stunden }}</span><span class="fach">{{ z.fach }}</span><span class="was">{{ z.text }}</span>
+        {% if z.grund and z.grund != z.text %}<span class="grund">{{ z.grund }}</span>{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+  </div>
   {% endfor %}
-</div>
+</section>
 {% else %}<p>Keine Kinder sichtbar.</p>{% endfor %}
-<p class="muted"><a href="{{ url_for('web.index') }}" target="_blank" rel="noopener">In der App öffnen</a></p>
+<p class="fuss"><a href="{{ url_for('web.index') }}" target="_blank" rel="noopener">In der App öffnen</a></p>
 {% endif %}
 </body></html>

@@ -129,6 +129,36 @@ def api_export():
     return jsonify(klassen_export(conn, k["id"], von, bis))
 
 
+PANEL_TEXT = {"ausgefallen": "fällt aus", "vertretung": "Vertretung", "gefehlt": "gefehlt"}
+
+
+def panel_zeilen(stunden: list) -> list:
+    """Abweichende Stunden fürs Panel; aufeinanderfolgende gleiche Stunden (Doppelstunden) als eine Zeile."""
+    zeilen, letzte = [], None
+    for l in stunden:
+        if l["status"] not in PANEL_TEXT:
+            letzte = None
+            continue
+        if (letzte and letzte["bis"] == l["stunde"] - 1
+                and (letzte["fach"], letzte["status"], letzte["grund"]) == (l["fach"], l["status"], l["grund"])):
+            letzte["bis"] = l["stunde"]
+            continue
+        letzte = {"von": l["stunde"], "bis": l["stunde"], "fach": l["fach"], "status": l["status"], "grund": l["grund"]}
+        zeilen.append(letzte)
+    return [{"stunden": f"{z['von']}." if z["von"] == z["bis"] else f"{z['von']}.–{z['bis']}.",
+             "fach": z["fach"], "status": z["status"], "text": PANEL_TEXT[z["status"]], "grund": z["grund"]}
+            for z in zeilen]
+
+
+def _panel_tag(t: dict, d0) -> dict:
+    from datetime import date as _date
+    d = _date.fromisoformat(t["datum"])
+    label = "Heute" if d == d0 else "Morgen" if (d - d0).days == 1 else ""
+    kurz = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")[d.weekday()] + d.strftime(" %d.%m.")
+    return {"label": label, "datum": kurz, "vorab": t["vorab"], "ausfaelle": t["ausfaelle"],
+            "zeilen": panel_zeilen(t["stunden"])}
+
+
 @bp.get("/panel/<token>")
 def panel(token):
     """Kompakte Ansicht für ein HA-Dashboard (iframe). Token im Pfad, kein Cookie: HA und App sind verschiedene Hosts."""
@@ -136,7 +166,12 @@ def panel(token):
     user = user_for_token(conn, token)
     if user is None:
         return render_template("panel.html", fehler=True), 401
-    daten = [status_payload(conn, s) for s in sichtbare_schueler(conn, user)]
+    d0 = heute()
+    daten = []
+    for s in sichtbare_schueler(conn, user):
+        p = status_payload(conn, s)
+        daten.append({"schueler": p["schueler"], "klasse": p["klasse"].split("-", 1)[-1],
+                      "tage": [_panel_tag(t, d0) for t in p["tage"]]})
     return render_template("panel.html", daten=daten, fehler=False)
 
 

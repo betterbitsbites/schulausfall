@@ -64,3 +64,27 @@ def test_panel_after_revoke_401(app, tok, conn_app):
     conn_app.execute("delete from api_token")
     conn_app.commit()
     assert app.test_client().get(f"/panel/{tok}").status_code == 401
+
+
+def test_panel_zeilen_fasst_doppelstunden_zusammen():
+    from schulausfall.api import panel_zeilen
+    st = [{"stunde": 1, "fach": "Deutsch", "status": "stattgefunden", "grund": None},
+          {"stunde": 3, "fach": "Mathematik", "status": "ausgefallen", "grund": "Entfall"},
+          {"stunde": 4, "fach": "Mathematik", "status": "ausgefallen", "grund": "Entfall"},
+          {"stunde": 5, "fach": "Mathematik", "status": "vertretung", "grund": "Vertretung"},
+          {"stunde": 6, "fach": "Biologie", "status": "unbekannt", "grund": None}]
+    assert panel_zeilen(st) == [
+        {"stunden": "3.–4.", "fach": "Mathematik", "status": "ausgefallen", "text": "fällt aus", "grund": "Entfall"},
+        {"stunden": "5.", "fach": "Mathematik", "status": "vertretung", "text": "Vertretung", "grund": "Vertretung"}]
+
+
+def test_panel_kompakt(app, tok, conn_app):
+    conn_app.execute("insert into vp_row(vp_day_id,stunde_von,stunde_bis,klassen,art,fach) values (1,2,2,'09a','Entfall','M')")
+    conn_app.execute("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (1,4,2,'M')")
+    conn_app.commit()
+    html = app.test_client().get(f"/panel/{tok}").get_data(as_text=True)
+    assert "<table" not in html                       # keine Tabellen, die auf dem Handy umbrechen
+    assert "1.–2." in html and "2 Stunden fallen aus" in html   # Doppelstunde eine Zeile, Zählung in Stunden
+    assert "Morgen" in html and "Fr 11.12." in html and "Heute" in html
+    assert "2026/27" not in html                      # nur der Klassenname
+    assert "prefers-color-scheme: dark" in html
