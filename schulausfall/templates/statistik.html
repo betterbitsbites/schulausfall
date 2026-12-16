@@ -6,9 +6,15 @@
     <option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
   <label>Zeitraum <select name="zeitraum" onchange="this.form.submit()">
     <option value="">aktuelles Halbjahr</option>
+    {% for v, t in feste %}<option value="{{ v }}" {% if zeitraum == v %}selected{% endif %}>{{ t }}</option>{% endfor %}
     {% for t in terms %}<option value="{{ t.id }}" {% if zeitraum == t.id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
     {% for sj in terms|map(attribute='schuljahr')|unique %}<option value="sj:{{ sj }}" {% if zeitraum == 'sj:' ~ sj %}selected{% endif %}>Schuljahr {{ sj }}</option>{% endfor %}
+    <option value="eigen" {% if zeitraum == 'eigen' or '..' in zeitraum %}selected{% endif %}>eigener Zeitraum …</option>
   </select></label>
+  {% if zeitraum == 'eigen' or '..' in zeitraum %}
+  <label>von <input type="date" name="von" value="{{ von.isoformat() }}"></label>
+  <label>bis <input type="date" name="bis" value="{{ bis.isoformat() }}"></label>
+  <button>Anzeigen</button>{% endif %}
   <label>Grund <select name="grund" onchange="this.form.submit()"><option value="">alle Gründe</option>
     {% for gr in gruende %}<option {% if gr == grund %}selected{% endif %}>{{ gr }}</option>{% endfor %}</select></label>
   <noscript><button>Anzeigen</button></noscript>

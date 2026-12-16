@@ -120,3 +120,22 @@ def test_umschalter_auf_der_seite_und_gemerkt(eltern, s):
     csv = eltern.get("/statistik/s1.csv?zeitraum=2026-12-07..2026-12-11").get_data(as_text=True)
     assert "Mathematik;5;1;1;2;0;1;75,0" in csv
     assert "50,0 %" in eltern.get(url + "&vertretung=stattgefunden").get_data(as_text=True).replace(".", ",")
+
+
+def test_zeitraum_feste_filter():
+    from datetime import date, timedelta
+    from schulausfall.views_stats import zeitraum
+    h = date.today()
+    von, bis, label = zeitraum(None, 1, "w:2")
+    assert bis == h and von == h - timedelta(days=h.weekday() + 7) and label == "letzte 2 Wochen"
+    von, bis, label = zeitraum(None, 1, "m:3")
+    assert bis == h and label == "letzte 3 Monate" and 89 <= (h - von).days <= 92
+    assert zeitraum(None, 1, "m:1")[2] == "letzter Monat"
+
+
+def test_statistik_eigener_zeitraum_aus_datumsfeldern(eltern, conn_app, base_data):
+    conn_app.execute("insert into student(id,name,klasse_id) values (1,'Kind',1)")
+    conn_app.commit()
+    html = eltern.get("/statistik/s1?zeitraum=eigen&von=2026-11-02&bis=2026-11-20").get_data(as_text=True)
+    assert "02.11.2026 – 20.11.2026" in html and 'type="date" name="von" value="2026-11-02"' in html
+    assert 'value="m:2"' in html

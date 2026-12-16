@@ -19,9 +19,25 @@ def _schuljahr(d: date) -> str:
     return f"{y}/{(y + 1) % 100:02d}"
 
 
+FESTE_ZEITRAEUME = [("w:1", "diese Woche"), ("w:2", "letzte 2 Wochen"), ("m:1", "letzter Monat"),
+                    ("m:2", "letzte 2 Monate"), ("m:3", "letzte 3 Monate")]
+
+
+def _monate_zurueck(d: date, n: int) -> date:
+    j, m = divmod(d.year * 12 + d.month - 1 - n, 12)
+    m += 1
+    tage = (date(j + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).day
+    return date(j, m, min(d.day, tage))
+
+
 def zeitraum(conn, school_id: int, wert: str) -> tuple[date, date, str]:
-    """'<term_id>' | 'sj:2026/27' | 'JJJJ-MM-TT..JJJJ-MM-TT'; sonst aktuelles Halbjahr."""
+    """'<term_id>' | 'sj:2026/27' | 'w:<n>' (ab Montag vor n−1 Wochen) | 'm:<n>' (n Monate) |
+    'JJJJ-MM-TT..JJJJ-MM-TT'; sonst aktuelles Halbjahr."""
     try:
+        if wert in dict(FESTE_ZEITRAEUME):
+            heute, n = date.today(), int(wert[2:])
+            von = heute - timedelta(days=heute.weekday() + 7 * (n - 1)) if wert[0] == "w" else _monate_zurueck(heute, n)
+            return von, heute, dict(FESTE_ZEITRAEUME)[wert]
         if ".." in wert:
             a, b = (date.fromisoformat(x) for x in wert.split("..", 1))
             if a <= b:
@@ -43,10 +59,18 @@ def zeitraum(conn, school_id: int, wert: str) -> tuple[date, date, str]:
     return date(heute.year, 1, 1), heute, "dieses Jahr"
 
 
+def _zeitraum_wert() -> str:
+    """„eigener Zeitraum“ kommt als zeitraum=eigen&von=…&bis=… aus den Datumsfeldern."""
+    wert = request.args.get("zeitraum", "")
+    if wert == "eigen" and request.args.get("von") and request.args.get("bis"):
+        return f"{request.args['von']}..{request.args['bis']}"
+    return wert
+
+
 def _daten(ziel):
     z = resolve_ziel(ziel)
     conn = get_db()
-    von, bis, label = zeitraum(conn, z["school_id"], request.args.get("zeitraum", ""))
+    von, bis, label = zeitraum(conn, z["school_id"], _zeitraum_wert())
     bis_eff = min(bis, date.today() + timedelta(days=1))
     lessons = lessons_range(conn, z["klasse_id"], von, bis_eff, z["student_id"]) if von <= bis_eff else []
     grund = request.args.get("grund") or None
@@ -106,7 +130,7 @@ def statistik(ziel):
     ziele = ziel_auswahl(conn) if g.user["role"] == "eltern" else []
     return render_template("statistik.html", z=z, rows=rows, total=summe(rows), label=label, von=von, bis=bis,
                            terms=terms_for(conn, z["school_id"]), gruende=gruende, grund=grund or "",
-                           zeitraum=request.args.get("zeitraum", ""), ziele=ziele, als_ausfall=als_ausfall)
+                           zeitraum=_zeitraum_wert(), ziele=ziele, als_ausfall=als_ausfall, feste=FESTE_ZEITRAEUME)
 
 
 @bp.get("/abrufe/nicht-zugeordnet")

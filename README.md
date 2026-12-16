@@ -86,7 +86,8 @@ Unveränderte Pläne werden nur protokolliert, nicht erneut gespeichert.
 
 ## Statistik und Fächer
 
-- **Statistik** je Kind oder Klasse, Halbjahr/Schuljahr, Filter nach Grund, CSV-Export.
+- **Statistik** je Kind oder Klasse; Zeitraum: Halbjahr, Schuljahr, diese Woche, letzte 2 Wochen, letzter Monat,
+  letzte 2 oder 3 Monate oder eigener Zeitraum (von/bis); Filter nach Grund, CSV-Export.
   Halbjahre werden automatisch angelegt (Grenzen unter Einrichtung änderbar).
 - **Fächer:** letzte Stunden und Themen aus „Mein Unterricht“ mit Link ins Schulportal; Fehlzeiten aus der
   Lanis-Anwesenheit zählen als „gefehlt“. Zuordnung Lanis-Kurs ↔ Stundenplan prüfbar und von Hand änderbar.
