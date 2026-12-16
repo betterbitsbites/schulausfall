@@ -39,3 +39,28 @@ def test_migration_fixes_geo_alias(tmp_path):
     conn.commit()
     db.migrate(conn)
     assert conn.execute("select fach_key from course_alias where kurs_norm='geo'").fetchone()[0] == "erdkunde"
+
+
+def test_uebersicht_zaehlt_stunden_nicht_ereignisse(eltern, conn_app, monkeypatch):
+    """Doppelstunde: 2 von 4 Stunden ausgefallen, nicht „1× ausgefallen“; morgen zählt noch nicht."""
+    from datetime import date
+    import schulausfall.views_faecher as vf
+    c = conn_app
+    c.execute("insert into school(id,name,lanis_school_id) values (1,'S','1')")
+    c.execute("insert into klasse(id,school_id,name,tracking_start) values (1,1,'09a','2026-12-01')")
+    c.execute("insert into student(id,name,klasse_id) values (1,'K',1)")
+    c.execute("insert into plan_version(id,klasse_id,gueltig_ab,quelle) values (1,1,'2026-12-01','manuell')")
+    c.executemany("insert into plan_entry(plan_version_id,wochentag,stunde,kurs) values (1,?,?,'E')", [(0, 1), (0, 2), (1, 1), (1, 2)])
+    c.execute("insert into enrollment(student_id,plan_version_id,kurs) values (1,1,'E')")
+    c.execute("""insert into manual_entry(scope,klasse_id,datum_von,datum_bis,stunde_von,stunde_bis,art,grund)
+                 values ('klasse',1,'2026-12-14','2026-12-14',1,2,'ausfall','x'),
+                        ('klasse',1,'2026-12-15','2026-12-15',1,2,'ausfall','x')""")
+    c.commit()
+
+    class D(date):
+        @classmethod
+        def today(cls):
+            return date(2026, 12, 14)
+    monkeypatch.setattr(vf, "date", D)
+    html = eltern.get("/faecher-uebersicht/s1").get_data(as_text=True)
+    assert "2 von 8 Stunden ausgefallen" in html  # 01., 07., 08., 14.12. je Doppelstunde

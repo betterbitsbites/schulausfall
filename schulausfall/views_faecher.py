@@ -47,6 +47,7 @@ def uebersicht(ziel):
         if fach_filter and kurs != fach_filter:
             continue
         ls = [l for l in lessons if l.kurs == kurs][-10:][::-1]
+        bisher = [l for l in lessons if l.kurs == kurs and l.datum <= heute and l.status != "unbekannt"]
         lk = [x for x in lanis if x["kurs"] == kurs]
         eintraege = conn.execute(f"""select e.*, k.lanis_id from lanis_eintrag e join lanis_kurs k on k.id=e.lanis_kurs_id
                                      where e.lanis_kurs_id in ({",".join("?" * len(lk)) or "null"})
@@ -54,7 +55,8 @@ def uebersicht(ziel):
                                  [x["id"] for x in lk]).fetchall()
         fk = _fach_von_kurs(conn, z["school_id"], kurs)
         faecher.append({"kurs": kurs, "fach": FAECHER.get(fk, fk), "lessons": ls, "eintraege": eintraege,
-                        "lanis": lk})
+                        "lanis": lk,
+                        "n_stunden": len(bisher), "n_aus": sum(l.status == "ausgefallen" for l in bisher)})
     gegen = gegenpruefung(conn, z["student_id"])
     aktiv = gegen["aktiv"]
     alt_ids = {x["id"] for x in gegen["veraltet"]}

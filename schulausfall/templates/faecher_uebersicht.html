@@ -31,13 +31,13 @@
   </details>
   {% endif %}
 </section>
+<p class="muted">Ausgefallene Stunden der letzten 60 Tage bis heute; eine ausgefallene Doppelstunde zählt als 2 Stunden.</p>
 <form method="get" class="filter"><label>Fach <select name="fach" onchange="this.form.submit()">
   <option value="">alle Fächer</option>{% for k, name in optionen %}<option value="{{ k }}" {% if k == fach_filter %}selected{% endif %}>{{ name }} ({{ k }})</option>{% endfor %}
 </select></label><noscript><button>Anzeigen</button></noscript></form>
 {% for f in faecher %}
-{% set n_aus = f.lessons | selectattr('status', 'equalto', 'ausgefallen') | list | length %}
 <details class="card fach"{% if fach_filter or faecher|length == 1 %} open{% endif %}>
-  <summary>{{ f.fach }} <span class="muted">({{ f.kurs }})</span>{% if n_aus %} <span class="st-ausgefallen">· {{ n_aus }}× ausgefallen</span>{% endif %}</summary>
+  <summary>{{ f.fach }} <span class="muted">({{ f.kurs }})</span>{% if f.n_stunden %} <span class="{{ 'st-ausgefallen' if f.n_aus else 'muted' }}">· {{ f.n_aus }} von {{ f.n_stunden }} Stunden ausgefallen</span>{% endif %}</summary>
   <div class="zwei">
     <div><h3>Letzte Stunden</h3>
       {% if f.lessons %}<ul>{% for l in f.lessons %}<li>{{ l.datum | datum }} {{ l.stunde }}. Std. –
