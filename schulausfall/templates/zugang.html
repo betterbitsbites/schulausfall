@@ -28,4 +28,33 @@
   </tbody></table></div>
 </div>
 {% endif %}
+{% if z.art == 'manuell' and klasse %}
+<details class="card">
+  <summary>Zu Lanis wechseln</summary>
+  <p class="muted">Bisher angetippte Ausfälle und der Stundenplan bleiben erhalten und gelten bis zum Wechseltag.
+    Ab dann kommen Ausfälle aus dem Lanis-Vertretungsplan; der Lanis-Stundenplan gilt ebenfalls ab diesem Tag.</p>
+  <form method="post" action="{{ url_for('einrichten.zu_lanis', kid=z.id) }}">
+    <label>Lanis-Schulnummer <span class="muted">(steht in der Lanis-Adresse nach <code>?i=</code>)</span>
+      <input name="schulnummer" inputmode="numeric" value="{{ klasse.lanis_school_id }}" required></label>
+    <label>Klasse wie in Lanis <input name="klasse" value="{{ klasse.name }}" required></label>
+    <label>Lanis-Benutzer des Kindes <input name="lanis_user" autocomplete="off" required></label>
+    <label>Lanis-Passwort <input type="password" name="lanis_password" autocomplete="new-password" required></label>
+    <label>Wechsel ab <input type="date" name="ab" value="{{ heute.isoformat() }}"></label>
+    <button>Zu Lanis wechseln</button>
+  </form>
+</details>
+{% if not klasse.dsb_user %}<p class="muted">Die Schule nutzt DSBmobile? <a href="/einstellungen/dsb">DSBmobile für diese Schule einrichten</a>
+  – die Klasse bleibt dabei „Von Hand“, die Auswertung der Schule kommt dazu.</p>{% endif %}
+{% elif z.art == 'lanis' and klasse %}
+<details class="card">
+  <summary>Lanis-Zugang fällt weg</summary>
+  <p class="muted">Löscht die Lanis-Zugangsdaten der Klasse. Ab dem gewählten Tag werden Ausfälle wieder von Hand
+    angetippt; frühere Tage bleiben, wie Lanis sie geliefert hat.</p>
+  <form method="post" action="{{ url_for('einrichten.zu_von_hand', sid=z.id) }}"
+        onsubmit="return confirm('Lanis-Zugangsdaten löschen und wieder von Hand erfassen?')">
+    <label>Von Hand ab <input type="date" name="ab" value="{{ heute.isoformat() }}"></label>
+    <button class="danger-bg">Wieder von Hand erfassen</button>
+  </form>
+</details>
+{% endif %}
 {% endblock %}

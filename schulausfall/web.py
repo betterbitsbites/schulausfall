@@ -353,6 +353,9 @@ def setup_schueler(sid):
                   1 if f.get("fetch_enabled") else 0]
         pw = f.get("lanis_password", "")
         with conn:
+            if values[2]:  # Lanis-Zugang: eine bisher von Hand erfasste Klasse wechselt ab heute zu Lanis
+                from .wechsel import vor_lanis_zugang
+                vor_lanis_zugang(conn, values[1], heute())
             if student is None:
                 enc = crypto.encrypt(pw, current_app.config["KEY_FILE"]) if pw else None
                 sid = conn.execute("""insert into student(name, klasse_id, lanis_user, fetch_enabled, lanis_password_enc)

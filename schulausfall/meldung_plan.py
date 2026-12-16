@@ -5,7 +5,7 @@ ganztägiger Eintrag); sonst gilt er als nicht erfasst."""
 from datetime import date, timedelta
 
 from .dsb import FAECHER, schuljahr, stufe
-from .status import MANUELL_SQL, Lesson, _context, day_lessons
+from .status import MANUELL_SQL, Lesson, _context, day_lessons, manuell_am
 
 BETREUUNG = ("betreuung", "aufsicht")
 KEIN_AUSFALL = ("raum", "verleg", "tausch", "vorzieh", "klausur")
@@ -54,17 +54,21 @@ def status_v2(l: Lesson) -> str | None:
 
 
 def plan_klassen(conn, school_id: int):
-    """Klassen mit Stundenplan; `manuell` = nie ein Vertretungsplan abgerufen (Ausfälle von Hand gemeldet)."""
+    """Klassen mit Stundenplan; `manuell` = jetzt von Hand erfasst (Ausfälle von Hand gemeldet)."""
     return conn.execute(f"""select id, name, {MANUELL_SQL.format(k="k.id")} as manuell from klasse k where school_id=?
                            and exists (select 1 from plan_version v where v.klasse_id=k.id) order by name""",
                         (school_id,)).fetchall()
 
 
-def klassen_tage(conn, klasse_id: int, von: date, bis: date) -> dict[str, list[dict]]:
-    """Datum → Stunden im Format v2; nur vollständig bekannte Tage."""
+def klassen_tage(conn, klasse_id: int, von: date, bis: date, erfassung: str | None = None) -> dict[str, list[dict]]:
+    """Datum → Stunden im Format v2; nur vollständig bekannte Tage. Mit `erfassung` nur Tage dieser Erfassungsart
+    (nach einem Wechsel „Von Hand“ ↔ Lanis gehören die Tage davor zur alten Art)."""
     ctx = _context(conn, klasse_id)
     out, d = {}, von
     while d <= bis:
+        if erfassung is not None and manuell_am(ctx, d) != (erfassung == "manuell"):
+            d += timedelta(days=1)
+            continue
         stunden = []
         for l in day_lessons(conn, klasse_id, d, ctx=ctx):
             s = status_v2(l)
@@ -88,9 +92,7 @@ def meldung(conn, school_id: int, von: date, bis: date, namen: dict[str, str] | 
     jahr = schuljahr(von)
     klassen = []
     for k in plan_klassen(conn, school_id):
-        if bool(k["manuell"]) != (erfassung == "manuell"):
-            continue
-        tage = {d: st for d, st in klassen_tage(conn, k["id"], von, bis).items()
+        tage = {d: st for d, st in klassen_tage(conn, k["id"], von, bis, erfassung).items()
                 if schuljahr(date.fromisoformat(d)) == jahr}
         if not tage:
             continue

@@ -159,14 +159,23 @@ def import_klassenplan(conn, klasse_id: int, key_file: str, client_factory=Lanis
     if not parsed.entries:
         return None
     ab = parsed.gueltig_ab or date.today()
+    from .wechsel import lanis_ab
+    seit = lanis_ab(conn, klasse_id)  # Wechsel von Hand → Lanis: der eigene Plan gilt bis dahin
+    erster = seit is not None and not conn.execute(
+        "select 1 from plan_version where klasse_id=? and gueltig_ab>=? and quelle='lanis'",
+        (klasse_id, seit.isoformat())).fetchone()
+    if erster:
+        ab = max(parsed.gueltig_ab or seit, seit)  # erster Lanis-Plan nach dem Wechsel löst den eigenen ab
+    elif seit is not None and ab < seit:
+        ab = seit
     neu = _signatur((e.wochentag, e.stunde, e.kurs, e.raum, e.lehrkraft) for e in parsed.entries)
     same = conn.execute("select * from plan_version where klasse_id=? and gueltig_ab=?",
                         (klasse_id, ab.isoformat())).fetchone()
     ref = same or conn.execute("select * from plan_version where klasse_id=? and gueltig_ab<=? order by gueltig_ab desc limit 1",
                                (klasse_id, ab.isoformat())).fetchone()
-    if same is not None and same["quelle"] == "manuell":
+    if same is not None and same["quelle"] == "manuell" and not erster:
         return None
-    if parsed.gueltig_ab is None and ref is not None and ref["quelle"] == "manuell":
+    if parsed.gueltig_ab is None and ref is not None and ref["quelle"] == "manuell" and not erster:
         return None  # ohne Lanis-Datum keine von Hand gepflegte Version ablösen
     if ref is not None and neu == _signatur(conn.execute(
             "select wochentag, stunde, kurs, raum, lehrkraft from plan_entry where plan_version_id=?", (ref["id"],))):

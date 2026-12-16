@@ -8,7 +8,9 @@ from werkzeug.security import generate_password_hash
 
 from .auth import login_required
 from .db import get_db
-from .status import MANUELL_SQL
+from .fetcher import erstabruf_im_hintergrund
+from .schools import lookup_school
+from .status import MANUELL_SQL, ist_manuell
 
 bp = Blueprint("einrichten", __name__)
 
@@ -74,7 +76,11 @@ def zugang(art, oid):
                  ("Kind", f"/setup/schueler/{kind['id']}" if kind else "/setup/schueler"),
                  ("Kalender (Ausfälle antippen)", f"/kalender/k{oid}")]
         protokoll = []
-    return render_template("zugang.html", z=z, links=links, protokoll=protokoll, **_zeiten_kontext(conn, art, oid))
+    from .web import heute
+    klasse = conn.execute("""select k.name, s.lanis_school_id, s.dsb_user from klasse k join school s on s.id=k.school_id
+                             where k.id=?""", (oid if art == "manuell" else st["klasse_id"] if art == "lanis" else 0,)).fetchone()
+    return render_template("zugang.html", z=z, links=links, protokoll=protokoll, klasse=klasse, heute=heute(),
+                           **_zeiten_kontext(conn, art, oid))
 
 
 def _zeiten_kontext(conn, art: str, oid: int, fehler: str | None = None, werte: dict | None = None) -> dict:
@@ -144,6 +150,69 @@ def jetzt_abrufen(art, oid):
     return redirect(url_for("einrichten.zugang", art=art, oid=oid))
 
 
+def _ab(f) -> date:
+    """Wechseltag, höchstens heute (ein Wechsel in der Zukunft passte nicht zum sofort geänderten Zugang)."""
+    from .web import heute
+    try:
+        return min(date.fromisoformat(f.get("ab", "")), heute())
+    except ValueError:
+        return heute()
+
+
+@bp.post("/einrichten/zugang/manuell/<int:kid>/lanis")
+@login_required("eltern")
+def zu_lanis(kid):
+    """Klasse „Von Hand“ auf Lanis umstellen: Tage vor `ab` bleiben von Hand erfasst, Stundenplan bleibt als ältere Version."""
+    from flask import current_app
+    from . import crypto
+    from .wechsel import klasse_umziehen, wechsel_setzen
+    _herkunft()
+    conn = get_db()
+    k = conn.execute("""select k.*, s.name schule from klasse k join school s on s.id=k.school_id
+                        where k.id=?""", (kid,)).fetchone()
+    if k is None or not ist_manuell(conn, kid):
+        abort(404)
+    f = request.form
+    nr, name, user, pw = (f.get("schulnummer", "").strip(), f.get("klasse", "").strip()[:20],
+                          f.get("lanis_user", "").strip(), f.get("lanis_password", ""))
+    if not (re.fullmatch(r"\d{1,8}", nr) and name and user and pw):
+        abort(400, "Schulnummer, Klasse, Lanis-Benutzer und Passwort angeben.")
+    kind = conn.execute("select id from student where klasse_id=? order by id limit 1", (kid,)).fetchone() or abort(400)
+    ab = _ab(f)
+    with conn:
+        andere = conn.execute("select id from school where lanis_school_id=? and id<>?", (nr, k["school_id"])).fetchone()
+        ziel = andere["id"] if andere else k["school_id"]
+        if conn.execute("select 1 from klasse where school_id=? and name=? and id<>?", (ziel, name, kid)).fetchone():
+            abort(400, f"Die Klasse {name} gibt es an dieser Schule schon.")
+        if andere:
+            klasse_umziehen(conn, kid, ziel)
+        else:
+            info = (lookup_school(nr) or {}) if k["schule"] == PLATZHALTER_SCHULE else {}
+            conn.execute("update school set lanis_school_id=?, name=coalesce(?, name), ort=coalesce(?, ort) where id=?",
+                         (nr, info.get("name"), info.get("ort"), ziel))
+        conn.execute("update klasse set name=? where id=?", (name, kid))
+        wechsel_setzen(conn, kid, ab, "lanis")
+        conn.execute("update student set lanis_user=?, lanis_password_enc=?, fetch_enabled=1 where id=?",
+                     (user, crypto.encrypt(pw, current_app.config["KEY_FILE"]), kind["id"]))
+    erstabruf_im_hintergrund(current_app._get_current_object(), student_id=kind["id"])
+    return redirect(url_for("einrichten.zugang", art="lanis", oid=kind["id"]))
+
+
+@bp.post("/einrichten/zugang/lanis/<int:sid>/von-hand")
+@login_required("eltern")
+def zu_von_hand(sid):
+    """Lanis-Zugang fällt weg: Zugangsdaten der Klasse löschen, ab `ab` wieder von Hand erfassen."""
+    from .wechsel import wechsel_setzen
+    _herkunft()
+    conn = get_db()
+    st = conn.execute("select klasse_id from student where id=?", (sid,)).fetchone() or abort(404)
+    with conn:
+        wechsel_setzen(conn, st["klasse_id"], _ab(request.form), "manuell")
+        conn.execute("""update student set lanis_user=null, lanis_password_enc=null, fetch_enabled=0
+                        where klasse_id=?""", (st["klasse_id"],))
+    return redirect(url_for("einrichten.zugang", art="manuell", oid=st["klasse_id"]))
+
+
 @bp.get("/einstellungen")
 @login_required("eltern")
 def einstellungen():
@@ -152,7 +221,7 @@ def einstellungen():
 
 # ---------------------------------------------------------------- Erster Start
 
-PLATZHALTER_SCHULE = "Meine Schule"
+from .wechsel import PLATZHALTER_SCHULE  # noqa: E402
 HEIMNETZE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10")]
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -316,15 +385,8 @@ def start_angaben():
             conn.execute("update klasse set name=? where id=?", (f["klasse"].strip()[:20], kid))
         ziel = f.get("schule_id", type=int)
         if ziel and any(a["id"] == ziel for a in andere):
-            alt = k["school_id"]
-            conn.execute("update klasse set school_id=? where id=?", (ziel, kid))
-            conn.execute("""insert into course_alias(school_id, kurs_norm, fach_key, bilingual)
-                            select ?, kurs_norm, fach_key, bilingual from course_alias where school_id=?
-                            on conflict(school_id, kurs_norm) do nothing""", (ziel, alt))
-            if k["schule"] == PLATZHALTER_SCHULE and not conn.execute(
-                    "select 1 from klasse where school_id=?", (alt,)).fetchone():
-                conn.execute("delete from course_alias where school_id=?", (alt,))
-                conn.execute("delete from school where id=?", (alt,))
+            from .wechsel import klasse_umziehen
+            klasse_umziehen(conn, kid, ziel)
         else:
             schulform = f.get("schulform", "")
             conn.execute("update school set name=?, schulform=?, lanis_school_id=? where id=?",

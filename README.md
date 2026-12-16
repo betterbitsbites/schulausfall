@@ -142,6 +142,16 @@ jeden Tag ohne Ausfall. Erfasst wird ab „Tracking ab“ der Klasse, sonst ab A
 Schuljahr der Klasse; eine Klasse ohne Kind meldet nichts. Bewegliche Ferientage und andere
 schulfreie Tage unter **Ferien** von Hand eintragen, sonst zählen sie als Schultage ohne Ausfall.
 
+**Wechsel zu Lanis:** Auf der Zugangsseite der Klasse (**Einrichten → Von Hand · Klasse …**) unter
+**Zu Lanis wechseln** Schulnummer, Klassenname wie in Lanis, Lanis-Benutzer und Passwort des Kindes
+und den Wechseltag eintragen. Tage davor bleiben von Hand erfasst (auch in Statistik und Tracker),
+ab dem Wechseltag gilt der Lanis-Vertretungsplan. Der Lanis-Stundenplan gilt frühestens ab dem
+Wechseltag, der eigene Plan bleibt als ältere Version. Gibt es die Schule mit dieser Schulnummer schon,
+wandert die Klasse dorthin. Werden Lanis-Daten direkt beim Kind eingetragen, gilt der Wechsel ab heute.
+Fällt der Zugang weg: auf der Lanis-Zugangsseite **Lanis-Zugang fällt weg** – die Zugangsdaten der
+Klasse werden gelöscht, ab dem gewählten Tag wird wieder von Hand erfasst. DSBmobile lässt sich für
+dieselbe Schule zusätzlich einrichten; die Klasse bleibt dabei „Von Hand“.
+
 ## Weiterentwicklung
 
 Wünsche und offene Punkte stehen als [Issues](../../issues) auf GitHub.
