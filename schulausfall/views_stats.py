@@ -7,6 +7,7 @@ from flask import Blueprint, Response, g, redirect, render_template, request, se
 from .auth import login_required
 from .db import get_db
 from .stats import aggregate, summe
+from .holidays import is_schulfrei
 from .status import lessons_range, unmatched_rows
 from .terms import ensure_terms, term_for, terms_for
 from .views_kalender import resolve_ziel, ziel_auswahl
@@ -30,14 +31,52 @@ def _monate_zurueck(d: date, n: int) -> date:
     return date(j, m, min(d.day, tage))
 
 
+def _schultag(conn, bl: str, school_id: int, d: date) -> bool:
+    return d.weekday() < 5 and not is_schulfrei(conn, bl, d, school_id)
+
+
+def _schulzeit_von(conn, school_id: int, heute: date, wert: str) -> date:
+    """Beginn eines festen Zeitraums; Ferien und schulfreie Tage zählen nicht mit.
+    w:n = die letzten n Wochen mit Schultagen (ab Montag), m:n = so viele Schultage, wie das Kalenderfenster
+    von n Monaten Werktage hat."""
+    bl = conn.execute("select bundesland from school where id=?", (school_id,)).fetchone()[0]
+    n = int(wert[2:])
+    if wert[0] == "w":
+        montag, gefunden = heute - timedelta(days=heute.weekday()), 0
+        for _ in range(60):
+            tage = (montag + timedelta(days=i) for i in range(5))
+            if any(_schultag(conn, bl, school_id, d) for d in tage if d <= heute):
+                gefunden += 1
+                if gefunden == n:
+                    return montag
+            montag -= timedelta(weeks=1)
+        return heute - timedelta(days=heute.weekday() + 7 * (n - 1))
+    kalender = _monate_zurueck(heute, n)
+    ziel = sum((kalender + timedelta(days=i)).weekday() < 5 for i in range((heute - kalender).days + 1))
+    d, gezaehlt = heute, 0
+    while d > heute - timedelta(days=400):
+        if _schultag(conn, bl, school_id, d):
+            gezaehlt += 1
+            if gezaehlt == ziel:
+                return d
+        d -= timedelta(days=1)
+    return kalender
+
+
+def statistik_bis(bis: date) -> date:
+    """Statistik zählt bis heute: angekündigte Ausfälle von morgen sind noch nicht geschehen."""
+    from .web import heute
+    return min(bis, heute())
+
+
 def zeitraum(conn, school_id: int, wert: str) -> tuple[date, date, str]:
-    """'<term_id>' | 'sj:2026/27' | 'w:<n>' (ab Montag vor n−1 Wochen) | 'm:<n>' (n Monate) |
+    """'<term_id>' | 'sj:2026/27' | 'w:<n>' | 'm:<n>' (Ferien zählen nicht mit) |
     'JJJJ-MM-TT..JJJJ-MM-TT'; sonst aktuelles Halbjahr."""
+    from .web import heute as _heute
     try:
         if wert in dict(FESTE_ZEITRAEUME):
-            heute, n = date.today(), int(wert[2:])
-            von = heute - timedelta(days=heute.weekday() + 7 * (n - 1)) if wert[0] == "w" else _monate_zurueck(heute, n)
-            return von, heute, dict(FESTE_ZEITRAEUME)[wert]
+            heute = _heute()
+            return _schulzeit_von(conn, school_id, heute, wert), heute, dict(FESTE_ZEITRAEUME)[wert]
         if ".." in wert:
             a, b = (date.fromisoformat(x) for x in wert.split("..", 1))
             if a <= b:
@@ -71,7 +110,7 @@ def _daten(ziel):
     z = resolve_ziel(ziel)
     conn = get_db()
     von, bis, label = zeitraum(conn, z["school_id"], _zeitraum_wert())
-    bis_eff = min(bis, date.today() + timedelta(days=1))
+    bis_eff = statistik_bis(bis)
     lessons = lessons_range(conn, z["klasse_id"], von, bis_eff, z["student_id"]) if von <= bis_eff else []
     grund = request.args.get("grund") or None
     return z, conn, von, bis, label, lessons, grund

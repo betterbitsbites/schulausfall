@@ -122,15 +122,39 @@ def test_umschalter_auf_der_seite_und_gemerkt(eltern, s):
     assert "50,0 %" in eltern.get(url + "&vertretung=stattgefunden").get_data(as_text=True).replace(".", ",")
 
 
-def test_zeitraum_feste_filter():
-    from datetime import date, timedelta
+def test_zeitraum_feste_filter(conn_app, base_data, monkeypatch):
+    from datetime import date
+    from schulausfall import web
     from schulausfall.views_stats import zeitraum
-    h = date.today()
-    von, bis, label = zeitraum(None, 1, "w:2")
-    assert bis == h and von == h - timedelta(days=h.weekday() + 7) and label == "letzte 2 Wochen"
-    von, bis, label = zeitraum(None, 1, "m:3")
-    assert bis == h and label == "letzte 3 Monate" and 89 <= (h - von).days <= 92
-    assert zeitraum(None, 1, "m:1")[2] == "letzter Monat"
+    monkeypatch.setattr(web, "heute", lambda: date(2026, 12, 16))  # Mittwoch
+    assert zeitraum(conn_app, 1, "w:1") == (date(2026, 12, 14), date(2026, 12, 16), "diese Woche")
+    assert zeitraum(conn_app, 1, "w:2")[0] == date(2026, 12, 7)
+    von, bis, label = zeitraum(conn_app, 1, "m:3")
+    assert (von, bis, label) == (date(2026, 9, 16), date(2026, 12, 16), "letzte 3 Monate")
+    assert zeitraum(conn_app, 1, "m:1")[2] == "letzter Monat"
+
+
+def test_zeitraum_ferien_zaehlen_nicht(conn_app, base_data, monkeypatch):
+    from datetime import date
+    from schulausfall import web
+    from schulausfall.views_stats import zeitraum
+    conn_app.execute("""insert into holiday(bundesland,school_id,datum_von,datum_bis,name,quelle)
+                        values ((select bundesland from school where id=1),1,'2027-01-04','2027-01-08','Ferien','manuell')""")
+    conn_app.commit()
+    monkeypatch.setattr(web, "heute", lambda: date(2027, 1, 13))  # Mittwoch nach einer Ferienwoche
+    assert zeitraum(conn_app, 1, "w:2")[0] == date(2026, 12, 28)  # Ferienwoche übersprungen
+    monkeypatch.setattr(web, "heute", lambda: date(2027, 1, 6))  # mitten in den Ferien
+    assert zeitraum(conn_app, 1, "w:1")[0] == date(2026, 12, 28)  # letzte Woche mit Schule
+    von = zeitraum(conn_app, 1, "m:1")[0]
+    assert von == date(2026, 12, 2)  # 3 Ferientage im Fenster: 3 Schultage weiter zurück
+
+
+def test_statistik_endet_heute(s, monkeypatch):
+    from datetime import date
+    import schulausfall.views_stats as vs
+    from schulausfall import web
+    monkeypatch.setattr(web, "heute", lambda: date(2026, 12, 16))
+    assert vs.statistik_bis(date(2027, 1, 31)) == date(2026, 12, 16)
 
 
 def test_statistik_eigener_zeitraum_aus_datumsfeldern(eltern, conn_app, base_data):
