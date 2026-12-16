@@ -74,6 +74,9 @@ def zeitraum(conn, school_id: int, wert: str) -> tuple[date, date, str]:
     'JJJJ-MM-TT..JJJJ-MM-TT'; sonst aktuelles Halbjahr."""
     from .web import heute as _heute
     try:
+        if wert == "eigen":  # gerade gewählt, noch ohne Datum: 4 Wochen bis heute vorschlagen
+            heute = _heute()
+            return heute - timedelta(weeks=4), heute, "eigener Zeitraum"
         if wert in dict(FESTE_ZEITRAEUME):
             heute = _heute()
             return _schulzeit_von(conn, school_id, heute, wert), heute, dict(FESTE_ZEITRAEUME)[wert]

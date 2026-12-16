@@ -163,3 +163,16 @@ def test_statistik_eigener_zeitraum_aus_datumsfeldern(eltern, conn_app, base_dat
     html = eltern.get("/statistik/s1?zeitraum=eigen&von=2026-11-02&bis=2026-11-20").get_data(as_text=True)
     assert "02.11.2026 – 20.11.2026" in html and 'type="date" name="von" value="2026-11-02"' in html
     assert 'value="m:2"' in html
+
+
+def test_wechsel_fuer_behaelt_zeitraum(eltern, s):
+    html = eltern.get("/statistik/s1?zeitraum=m:1").get_data(as_text=True)
+    assert "location='/statistik/'+this.value+location.search" in html
+
+
+def test_eigener_zeitraum_vorschlag_vier_wochen(conn_app, base_data, monkeypatch):
+    from datetime import date
+    from schulausfall import web
+    from schulausfall.views_stats import zeitraum
+    monkeypatch.setattr(web, "heute", lambda: date(2026, 12, 16))
+    assert zeitraum(conn_app, 1, "eigen")[:2] == (date(2026, 11, 18), date(2026, 12, 16))

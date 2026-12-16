@@ -2,7 +2,7 @@
 {% block content %}
 <h1>Statistik {{ z.label }}</h1>
 <form method="get" class="filter">
-  {% if ziele %}<label>Für <select onchange="location='/statistik/'+this.value">{% for v, t in ziele %}
+  {% if ziele %}<label>Für <select onchange="location='/statistik/'+this.value+location.search">{% for v, t in ziele %}
     <option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
   <label>Zeitraum <select name="zeitraum" onchange="this.form.submit()">
     <option value="">aktuelles Halbjahr</option>
@@ -20,7 +20,7 @@
   <noscript><button>Anzeigen</button></noscript>
 </form>
 <p class="muted">{{ label }} ({{ von | datum }} – {{ bis | datum }}){% if grund %} · nur Ausfälle wegen „{{ grund }}“{% endif %}.
-Quote = {{ 'ausgefallen + Vertretung' if als_ausfall else 'ausgefallen' }} ÷ (geplant − unbekannt).</p>
+Quote = {{ '(ausgefallen + Vertretung)' if als_ausfall else 'ausgefallen' }} ÷ (geplant − unbekannt).</p>
 <p class="umschalter">Vertretung zählt als
   {% for wert, text in [('stattgefunden', 'stattgefunden'), ('ausfall', 'Ausfall')] %}<a class="button{% if (wert == 'ausfall') != als_ausfall %} hell{% endif %}"
     href="{{ url_for('stats.statistik', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None, vertretung=wert) }}">{{ text }}</a>{% endfor %}
