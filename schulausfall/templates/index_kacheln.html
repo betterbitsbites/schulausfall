@@ -5,8 +5,8 @@
 {% for k in kacheln %}
   <a class="kachel{% if k.zahlen and (k.zahlen[0] or k.zahlen[1]) %} rot{% endif %}" href="{{ k.links[0][1] }}">
     <strong>{{ k.titel }}</strong> <span class="muted">{{ k.zusatz }}</span>
-    {% if k.zahlen %}<span>heute {{ k.zahlen[0] }} Ausfall{% if k.zahlen[0] != 1 %}e{% endif %},
-      {{ tage[1] | datum }} {{ k.zahlen[1] }}</span>
+    {% if k.zahlen %}{% for n in k.zahlen[:2] %}<span class="kz-zeile"><span>{{ "heute" if loop.first else tage[1] | datum }}</span>
+      {% if n %}<span class="pill bad">{{ n }} Ausfall{% if n != 1 %}e{% endif %}</span>{% else %}<span class="pill ok">kein Ausfall</span>{% endif %}</span>{% endfor %}
     {% else %}<span>Vertretungsplan der Schule</span>{% endif %}
   </a>
 {% endfor %}

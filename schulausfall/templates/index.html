@@ -3,35 +3,47 @@
 {% if angaben_offen %}<p class="card">Noch ein paar Angaben zu Kind, Klasse und Schule?
   <a class="button" href="{{ url_for('einrichten.start_angaben') }}">Jetzt ergänzen</a>
   · <a href="{{ url_for('einrichten.erststart') }}">Stundenplan</a></p>{% endif %}
+{% set STATUS = {'stattgefunden': 'Unterricht', 'vertretung': 'mit Vertretung', 'ausgefallen': 'Ausfall', 'gefehlt': 'gefehlt', 'unbekannt': 'offen'} %}
 {% if schueler %}{% set (vt, vt_url), (nt, nt_url) = blaettern.zurueck, blaettern.vor %}
-<p class="blaettern"><a href="{{ vt_url }}">← {{ vt | datum }}</a>
-  {% if schueler[0][1][0][0] != heute_d %}<a href="{{ blaettern.heute }}">heute</a>{% endif %}
-  <a href="{{ nt_url }}">{{ nt | datum }} →</a></p>{% endif %}
-{% if schueler and g.user.role == 'eltern' %}<p class="muted">Fällt etwas aus, das nicht im Vertretungsplan steht? Fach antippen; erneut tippen nimmt es zurück.</p>{% endif %}
+<nav class="blaettern" aria-label="Tag wählen">
+  <a class="seg" href="{{ vt_url }}"><span aria-hidden="true">‹</span> {{ vt | datum }}</a>
+  {% if schueler[0][1][0][0] != heute_d %}<a class="seg heute" href="{{ blaettern.heute }}">heute</a>{% endif %}
+  <a class="seg" href="{{ nt_url }}">{{ nt | datum }} <span aria-hidden="true">›</span></a>
+</nav>{% endif %}
 {% for s, tage, offen in schueler %}
-<section>
-  <h1>{{ s.name }} <span class="muted">{{ s.klasse }}</span></h1>
-  <p><a href="{{ url_for('kalender.kalender', ziel='s' ~ s.id) }}">Kalender</a>
-    {% if g.user.role == 'eltern' %}· <a href="{{ url_for('kalender.kalender', ziel='k' ~ s.klasse_id) }}">Klasse</a>
-    · <a href="{{ url_for('plan.plan', kid=s.klasse_id) }}">Stundenplan</a>{% endif %}</p>
-  {% if offen %}<p class="error"><a href="{{ url_for('plan.belegung', student_id=s.id) }}">Belegung prüfen</a> – der Stundenplan enthält Kurse, die noch nicht zugeordnet wurden.</p>{% endif %}
-  {% for day, lessons in tage %}
-  <div class="card">
-    <h2><a href="{{ url_for('kalender.tag', ziel='s' ~ s.id, datum=day.isoformat()) }}">{{ day | datum }}</a>
-      {% if day == heute_d %}<span class="badge">heute</span>{% elif day == morgen_d %}<span class="badge">nächster Schultag</span>
-      {% else %}<span class="muted">{{ ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][day.weekday()] }}</span>{% endif %}</h2>
+<section class="kind">
+  <div class="kind-kopf">
+    <h1>{{ s.name }} <span class="muted">{{ s.klasse.split("-", 1)[-1] }}</span></h1>
+    <p class="schnell"><a class="chip" href="{{ url_for('kalender.kalender', ziel='s' ~ s.id) }}">Kalender</a>
+      {% if g.user.role == 'eltern' %}<a class="chip" href="{{ url_for('kalender.kalender', ziel='k' ~ s.klasse_id) }}">Klasse</a>
+      <a class="chip" href="{{ url_for('plan.plan', kid=s.klasse_id) }}">Stundenplan</a>{% endif %}
+      <a class="chip" href="{{ url_for('stats.statistik', ziel='s' ~ s.id) }}">Statistik</a></p>
+  </div>
+  {% if offen %}<p class="hinweis"><a href="{{ url_for('plan.belegung', student_id=s.id) }}">Belegung prüfen</a> – der Stundenplan enthält Kurse, die noch nicht zugeordnet wurden.</p>{% endif %}
+  <div class="tage">
+  {% for day, lessons in tage %}{% set n_aus = lessons|selectattr('status', 'equalto', 'ausgefallen')|list|length %}
+  <article class="card tageskarte{% if n_aus %} mit-ausfall{% endif %}">
+    <header class="tk-kopf">
+      <a class="tk-datum" href="{{ url_for('kalender.tag', ziel='s' ~ s.id, datum=day.isoformat()) }}">
+        {% if day == heute_d %}<span class="badge">heute</span>{% elif day == morgen_d %}<span class="badge">nächster Schultag</span>{% endif %}
+        <span class="wt">{{ ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][day.weekday()] }}</span> {{ day | datum }}</a>
+      {% if lessons %}{% if n_aus %}<span class="pill bad">{{ n_aus }} {{ "Stunde fällt" if n_aus == 1 else "Stunden fallen" }} aus</span>
+      {% else %}<span class="pill ok">kein Ausfall</span>{% endif %}{% endif %}
+    </header>
     {% if lessons %}
     <table class="stunden"><tbody>
-      {% for l in lessons %}<tr class="st-{{ l.status }}"><td>{{ l.stunde }}</td><td>{% if g.user.role == 'eltern' %}<form method="post" class="x" action="{{ url_for('kalender.tippen', ziel='s' ~ s.id, datum=day.isoformat()) }}">
+      {% for l in lessons %}<tr class="st-{{ l.status }}"><td class="nr">{{ l.stunde }}</td><td class="fach">{% if g.user.role == 'eltern' %}<form method="post" class="x" action="{{ url_for('kalender.tippen', ziel='s' ~ s.id, datum=day.isoformat()) }}">
           <input type="hidden" name="stunde" value="{{ l.stunde }}"><input type="hidden" name="kurs" value="{{ l.kurs }}">
           <input type="hidden" name="zurueck" value="{{ request.full_path.rstrip('?') }}">
           <button class="tipp klein" title="Antippen: fällt aus / zurücknehmen">{{ faecher.get(l.fach_key, l.kurs) }}</button></form>
         {% else %}{{ faecher.get(l.fach_key, l.kurs) }}{% endif %}</td>
-        <td>{{ l.status }}{% if l | herkunft %} <span class="muted herkunft">({{ l | herkunft }})</span>{% endif %}</td><td>{{ l.grund }}</td></tr>{% endfor %}
+        <td class="status"><span class="stchip">{{ STATUS.get(l.status, l.status) }}</span>{% if l | herkunft %} <span class="muted herkunft">({{ l | herkunft }})</span>{% endif %}</td><td class="grund">{{ l.grund or '' }}</td></tr>{% endfor %}
     </tbody></table>
-    {% else %}<p class="muted">Kein Unterricht erfasst.</p>{% endif %}
-  </div>
+    {% else %}<p class="muted leer">Kein Unterricht erfasst.</p>{% endif %}
+  </article>
   {% endfor %}
+  </div>
+  {% if g.user.role == 'eltern' %}<p class="muted tipp-hinweis">Fällt etwas aus, das nicht im Vertretungsplan steht? Fach antippen – erneut tippen nimmt es zurück.</p>{% endif %}
 </section>
 {% endfor %}
 

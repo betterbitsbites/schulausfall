@@ -176,3 +176,15 @@ def test_eigener_zeitraum_vorschlag_vier_wochen(conn_app, base_data, monkeypatch
     from schulausfall.views_stats import zeitraum
     monkeypatch.setattr(web, "heute", lambda: date(2026, 12, 16))
     assert zeitraum(conn_app, 1, "eigen")[:2] == (date(2026, 11, 18), date(2026, 12, 16))
+
+
+def test_statistik_kacheln_und_balken(eltern, s):
+    html = eltern.get("/statistik/s1?zeitraum=2026-12-07..2026-12-11").get_data(as_text=True)
+    assert 'class="kacheln-stat"' in html and 'class="fachbalken"' in html
+    assert "der Stunden ausgefallen" in html and "von 4 Stunden ausgefallen" in html
+
+
+def test_statistik_fach_ohne_quote_bricht_nicht(eltern, s, conn_app):
+    # nur unbekannte Stunden in einem Zeitraum ohne Daten: Quote None neben Fächern mit Quote
+    r = eltern.get("/statistik/s1?zeitraum=2026-12-07..2026-12-31")
+    assert r.status_code == 200

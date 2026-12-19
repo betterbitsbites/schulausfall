@@ -84,3 +84,8 @@ def test_startseite_fach_antippen_auch_bei_lanis(eltern, kind, monkeypatch):
 def test_tippen_zurueck_nur_lokal(eltern, kind):
     r = eltern.post("/tag/s1/2026-12-16/tippen", data={"stunde": "1", "kurs": "WPU Latein", "zurueck": "//boese.example"})
     assert "boese" not in r.headers["Location"]
+
+
+def test_breite_tabellen_bleiben_wischbar():
+    css = open("schulausfall/static/style.css").read()
+    assert "main > .scroll { overflow-x:auto" in css

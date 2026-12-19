@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Statistik {{ z.label }}</h1>
-<form method="get" class="filter">
+<form method="get" class="filter auswahl">
   {% if ziele %}<label>Für <select onchange="location='/statistik/'+this.value+location.search">{% for v, t in ziele %}
     <option value="{{ v }}" {% if v == z.ziel %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
   <label>Zeitraum <select name="zeitraum" onchange="this.form.submit()">
@@ -19,23 +19,58 @@
     {% for gr in gruende %}<option {% if gr == grund %}selected{% endif %}>{{ gr }}</option>{% endfor %}</select></label>
   <noscript><button>Anzeigen</button></noscript>
 </form>
-<p class="muted">{{ label }} ({{ von | datum }} – {{ bis | datum }}){% if grund %} · nur Ausfälle wegen „{{ grund }}“{% endif %}.
-Quote = {{ '(ausgefallen + Vertretung)' if als_ausfall else 'ausgefallen' }} ÷ (geplant − unbekannt).</p>
-<p class="umschalter">Vertretung zählt als
-  {% for wert, text in [('stattgefunden', 'stattgefunden'), ('ausfall', 'Ausfall')] %}<a class="button{% if (wert == 'ausfall') != als_ausfall %} hell{% endif %}"
-    href="{{ url_for('stats.statistik', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None, vertretung=wert) }}">{{ text }}</a>{% endfor %}
-  <span class="muted">– Vertretung halten oft fachfremde Kräfte, ohne echten Unterricht.</span></p>
-<table class="stat">
-  <thead><tr><th>Fach</th><th>geplant</th><th>stattgef.</th><th>Vertretung</th><th>ausgefallen</th>
-    {% if z.student_id %}<th>gefehlt</th>{% endif %}<th>unbekannt</th><th>Ausfallquote</th></tr></thead>
+<p class="muted">{{ label }} ({{ von | datum }} – {{ bis | datum }}){% if grund %} · nur Ausfälle wegen „{{ grund }}“{% endif %}</p>
+<div class="umschalter"><span>Vertretung zählt als</span>
+  <span class="segment">{% for wert, text in [('ausfall', 'Ausfall'), ('stattgefunden', 'stattgefunden')] %}<a class="{% if (wert == 'ausfall') == als_ausfall %}aktiv{% endif %}"{% if (wert == 'ausfall') == als_ausfall %} aria-current="true"{% endif %}
+    href="{{ url_for('stats.statistik', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None, vertretung=wert) }}">{{ text }}</a>{% endfor %}</span>
+  <span class="muted klein">Vertretung halten oft fachfremde Kräfte, ohne echten Unterricht.</span></div>
+{% set t = total %}{% set aus = t.ausgefallen + (t.vertretung_gefiltert if als_ausfall else 0) %}{% set basis = t.geplant - t.unbekannt %}
+<section class="kacheln-stat" aria-label="Kennzahlen">
+  <div class="kachel-stat haupt">
+    <div class="wert">{% if t.quote is not none %}{{ "%.1f"|format(t.quote * 100)|replace('.', ',') }}<span class="einheit"> %</span>{% else %}–{% endif %}</div>
+    <div class="was">der Stunden ausgefallen</div>
+    <div class="bezug">{{ aus }} von {{ basis }} Stunden{% if t.unbekannt %} · {{ t.unbekannt }} noch unbekannt, nicht mitgezählt{% endif %}</div>
+  </div>
+  <div class="kachel-stat">
+    <div class="wert">{{ t.ausgefallen }}<span class="einheit"> Std.</span></div>
+    <div class="was">ohne Ersatz ausgefallen</div>
+    <div class="bezug">{{ t.vertretung }} Std. mit Vertretung{% if als_ausfall %}, als Ausfall gezählt{% else %}, als Unterricht gezählt{% endif %}</div>
+  </div>
+  <div class="kachel-stat">
+    <div class="wert">{{ t.geplant }}<span class="einheit"> Std.</span></div>
+    <div class="was">geplant</div>
+    <div class="bezug">{{ t.stattgefunden }} Std. Unterricht{% if z.student_id and t.gefehlt %} · {{ t.gefehlt }} Std. gefehlt{% endif %}</div>
+  </div>
+</section>
+{% set qs = rows|selectattr('quote')|map(attribute='quote')|list %}{% set hoechst = (qs|max) if qs else 0 %}
+<section class="card">
+  <h2>Nach Fach</h2>
+  {% if rows %}
+  <ol class="fachbalken">
+  {% for f in (rows|rejectattr('quote', 'none')|sort(attribute='quote', reverse=true)|list) + (rows|selectattr('quote', 'none')|list) if f.geplant %}{% set b = f.geplant - f.unbekannt %}
+    <li><div class="name">{{ f.name }}</div>
+      <svg class="spur" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="hinter" width="100" height="10"/>
+      {% if b and hoechst %}{% set w1 = f.ausgefallen / b / hoechst * 100 %}<rect class="ausfall" width="{{ w1 }}" height="10"/>
+      {% if als_ausfall %}<rect class="vertretung" x="{{ w1 }}" width="{{ f.vertretung_gefiltert / b / hoechst * 100 }}" height="10"/>{% endif %}{% endif %}</svg>
+      <div class="wert"><b>{% if f.quote is not none %}{{ "%.1f"|format(f.quote * 100)|replace('.', ',') }} %{% else %}–{% endif %}</b></div>
+      <div class="detail">{% if not b %}noch keine Angaben ({{ f.unbekannt }} {{ "Stunde" if f.unbekannt == 1 else "Stunden" }} unbekannt){% else %}{{ f.ausgefallen + (f.vertretung_gefiltert if als_ausfall else 0) }} von {{ b }} {{ "Stunde" if b == 1 else "Stunden" }} ausgefallen{% if f.vertretung %} · {{ f.vertretung }} mit Vertretung{% endif %}{% endif %}</div></li>
+  {% endfor %}
+  </ol>
+  <ul class="legende"><li><i class="ausfall"></i>ohne Ersatz</li>{% if als_ausfall %}<li><i class="vertretung"></i>Vertretung</li>{% endif %}<li class="muted">Balken = Anteil ausgefallener Stunden</li></ul>
+  {% else %}<p class="muted">Keine Stunden im Zeitraum.</p>{% endif %}
+</section>
+<details class="tabelle"><summary>Alle Zahlen als Tabelle</summary>
+<div class="scroll"><table class="stat">
+  <thead><tr><th>Fach</th><th class="zahl">geplant</th><th class="zahl">stattgef.</th><th class="zahl">Vertretung</th><th class="zahl">ausgefallen</th>
+    {% if z.student_id %}<th class="zahl">gefehlt</th>{% endif %}<th class="zahl">unbekannt</th><th class="zahl">Ausfallquote</th></tr></thead>
   <tbody>{% for f in rows + [total] %}
   <tr {% if f.fach_key == 'summe' %}class="summe"{% endif %}>
-    <td>{{ "Summe" if f.fach_key == 'summe' else f.name }}</td><td>{{ f.geplant }}</td><td>{{ f.stattgefunden }}</td>
-    <td>{{ f.vertretung }}</td><td>{{ f.ausgefallen }}</td>{% if z.student_id %}<td>{{ f.gefehlt }}</td>{% endif %}
-    <td>{{ f.unbekannt }}</td>
-    <td>{% if f.quote is not none %}<span class="bar"><span style="width:{{ (f.quote * 100)|round(0) }}%"></span></span>
-      {{ "%.1f"|format(f.quote * 100) }} %{% else %}–{% endif %}</td>
+    <td>{{ "Summe" if f.fach_key == 'summe' else f.name }}</td><td class="zahl">{{ f.geplant }}</td><td class="zahl">{{ f.stattgefunden }}</td>
+    <td class="zahl">{{ f.vertretung }}</td><td class="zahl">{{ f.ausgefallen }}</td>{% if z.student_id %}<td class="zahl">{{ f.gefehlt }}</td>{% endif %}
+    <td class="zahl">{{ f.unbekannt }}</td>
+    <td class="zahl">{% if f.quote is not none %}{{ "%.1f"|format(f.quote * 100) }} %{% else %}–{% endif %}</td>
   </tr>{% else %}<tr><td colspan="8">Keine Stunden im Zeitraum.</td></tr>{% endfor %}</tbody>
-</table>
+</table></div>
+<p class="muted klein">Quote = {{ '(ausgefallen + Vertretung)' if als_ausfall else 'ausgefallen' }} ÷ (geplant − unbekannt).</p></details>
 <p><a href="{{ url_for('stats.statistik_csv', ziel=z.ziel, zeitraum=zeitraum or None, grund=grund or None) }}">Als CSV herunterladen</a></p>
 {% endblock %}

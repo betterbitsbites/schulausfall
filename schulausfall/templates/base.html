@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Schulausfall{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header>
-  <a class="brand" href="{{ url_for('web.index') }}">Schulausfall</a>
+<header class="kopf">
+  <a class="brand" href="{{ url_for('web.index') }}"><span class="punkt" aria-hidden="true"></span>Schulausfall</a>
   {% if g.user %}
   <input type="checkbox" id="menue-schalter" class="menue-schalter">
-  <label for="menue-schalter" class="menue-knopf">☰ Menü</label>
+  <label for="menue-schalter" class="menue-knopf"><span aria-hidden="true">☰</span> Menü</label>
   <nav>
     {% for e in menue %}
     {% set aktiv = request.args.get('schule') == e.schule_id|string and request.args.get('art', e.art) == e.art %}
     <details class="menu"{% if aktiv or menue|length == 1 %} open{% endif %}>
       <summary>{{ e.titel }} <span class="art">{{ e.zusatz }}</span></summary>
-      {% for text, url in e.links %}<a href="{{ url }}">{{ text }}{% if text == 'Fächer' and zuordnung_offen %} <span class="hinweis-rot" title="Zuordnung Lanis ↔ Stundenplan prüfen">!</span>{% endif %}</a>{% endfor %}
+      <div class="untermenue">{% for text, url in e.links %}<a href="{{ url }}"{% if url == request.full_path.rstrip('?') or url == request.path %} aria-current="page"{% endif %}>{{ text }}{% if text == 'Fächer' and zuordnung_offen %} <span class="hinweis-rot" title="Zuordnung Lanis ↔ Stundenplan prüfen">!</span>{% endif %}</a>{% endfor %}</div>
     </details>
     {% endfor %}
     {% if g.user.role == 'eltern' %}
@@ -28,6 +29,18 @@
   {% endif %}
 </header>
 <main>{% block content %}{% endblock %}</main>
-<footer>schulausfall {{ version }}</footer>
+<script>
+// Breite Bildschirme: Untermenüs als Ausklappliste – beim Laden zu, nur eine offen, Klick daneben schließt.
+if (matchMedia("(min-width:900px)").matches) {
+  var menues = document.querySelectorAll("details.menu");
+  menues.forEach(function (d) {
+    d.open = false;
+    d.addEventListener("toggle", function () { if (d.open) menues.forEach(function (o) { if (o !== d) o.open = false; }); });
+  });
+  document.addEventListener("click", function (e) { menues.forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") menues.forEach(function (d) { d.open = false; }); });
+}
+</script>
+<footer class="fuss">schulausfall {{ version }}</footer>
 </body>
 </html>
