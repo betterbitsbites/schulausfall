@@ -30,8 +30,12 @@ update_ct() {
   local id=$1
   whiptail --title "$APP" --yesno "Container $id gefunden.\n\nAuf die neueste Version aktualisieren?\n(Die Datenbank wird vorher gesichert.)" 12 60 || exit 0
   [ "$(pct status "$id" | awk '{print $2}')" = running ] || { msg "Container $id starten"; pct start "$id"; sleep 5; }
+  msg "Container $id: Verbindung zu github.com prüfen"
+  pct exec "$id" -- timeout 20 git ls-remote -q "$REPO" HEAD >/dev/null \
+    || die "Container $id erreicht github.com nicht. Test: pct exec $id -- curl -sI -m 10 https://github.com"
+  msg "Container $id: neue Version holen"
   # shellcheck disable=SC2016
-  pct exec "$id" -- bash -c 'git -C /opt/schulausfall fetch -q origin "$0" && git -C /opt/schulausfall reset -q --hard "origin/$0" && bash /opt/schulausfall/install/schulausfall-install.sh update' "$BRANCH"
+  pct exec "$id" -- bash -c 'git -C /opt/schulausfall -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch origin "$0" && git -C /opt/schulausfall reset -q --hard "origin/$0" && bash /opt/schulausfall/install/schulausfall-install.sh update' "$BRANCH"
   msg "Fertig: http://$(ct_ip "$id"):8080"
 }
 

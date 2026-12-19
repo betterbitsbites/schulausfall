@@ -100,7 +100,7 @@ update_app() {
     ls -1t "$DATA"/backups/schulausfall-*.sqlite | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
   fi
   msg "Neue Version holen"
-  git -C "$APP" fetch -q origin "$BRANCH"
+  git -C "$APP" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch origin "$BRANCH"
   git -C "$APP" reset -q --hard "origin/$BRANCH"
   rm -rf "$APP/build"
   "$APP/.venv/bin/pip" install -q "$APP"
