@@ -26,7 +26,7 @@ def _schule(sid: int):
     return s
 
 
-def _seite(fehler: dict | None = None, code: int = 200):
+def _seite(fehler: dict | None = None, code: int = 200, meldung: dict | None = None):
     conn = get_db()
     schulen = conn.execute("select * from school order by name").fetchall()
     sendungen = {s["id"]: conn.execute("select * from tracker_sendung where school_id=? order by id desc limit 5",
@@ -34,7 +34,7 @@ def _seite(fehler: dict | None = None, code: int = 200):
     werte = dict(conn.execute("select key, value from setting where key in ('tracker_url', 'tracker_kontakt')"))
     return render_template("tracker.html", schulen=schulen, sendungen=sendungen, werte=werte,
                            fehlt={s["id"]: tracker.pflichtangaben_fehlen(s) for s in schulen},
-                           schulformen=tracker.SCHULFORMEN, fehler=fehler or {},
+                           schulformen=tracker.SCHULFORMEN, fehler=fehler or {}, meldung=meldung or {},
                            schulform={s["id"]: tracker._schulform(s["schulform"]) for s in schulen}), code
 
 
@@ -104,6 +104,18 @@ def status(sid):
     return redirect(url_for("tracker.seite"))
 
 
+@bp.post("/einstellungen/tracker/<int:sid>/bestaetigung")
+@login_required("eltern")
+def bestaetigung(sid):
+    _herkunft_pruefen()
+    _schule(sid)
+    try:
+        text = tracker.bestaetigung_anfordern(get_db(), sid, current_app.config["KEY_FILE"])
+    except tracker.TrackerFehler as e:
+        return _seite({sid: str(e)}, 502)
+    return _seite(meldung={sid: text})
+
+
 @bp.get("/einstellungen/tracker/<int:sid>/vorschau")
 @login_required("eltern")
 def vorschau(sid):
@@ -159,5 +171,6 @@ def abmelden(sid):
     conn = get_db()
     with conn:
         conn.execute("update school set tracker_instanz=null, tracker_token_enc=null, tracker_status=null, "
+                     "tracker_bestaetigt=null, tracker_bestaetigung_noetig=0, "
                      "tracker_zustimmung=null, tracker_gestoppt=null where id=?", (sid,))
     return redirect(url_for("tracker.seite"))

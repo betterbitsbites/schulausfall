@@ -167,3 +167,64 @@ def test_hinweis_bei_geaenderter_adresse(app, eltern, conn_app):
     conn_app.execute("update setting set value=? where key='tracker_url'", (URL + "/",))
     conn_app.commit()
     assert "Es wird nichts gesendet" not in eltern.get("/einstellungen/tracker").get_data(as_text=True)
+
+
+# --- #9: E-Mail-Bestätigung beim Tracker ---
+
+@responses.activate
+def test_anmelden_mit_bestaetigungsmail_zeigt_offen(eltern, conn_app):
+    _schule(conn_app)
+    conn_app.execute("insert into setting(key,value) values ('tracker_url', ?)", (URL,)); conn_app.commit()
+    responses.post(f"{URL}/api/v2/anmeldung", status=201,
+                   json={"instanz": "tr-1", "token": TOKEN, "status": "wartend", "bestaetigung_gesendet": True})
+    eltern.post("/einstellungen/tracker/1/anmelden")
+    html = eltern.get("/einstellungen/tracker").get_data(as_text=True)
+    assert "noch nicht bestätigt" in html and "Mail erneut senden" in html
+
+
+@responses.activate
+def test_status_uebernimmt_bestaetigung(eltern, app, conn_app):
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    conn_app.execute("insert into setting(key,value) values ('tracker_url', ?)", (URL,)); conn_app.commit()
+    responses.get(f"{URL}/api/v2/status", json={"status": "wartend", "kontakt_bestaetigt": False,
+                                                 "bestaetigung_moeglich": True, "bestaetigung_noetig": True})
+    eltern.post("/einstellungen/tracker/1/status")
+    html = eltern.get("/einstellungen/tracker").get_data(as_text=True)
+    assert "noch nicht bestätigt" in html and "nicht freigegeben" in html
+    responses.replace(responses.GET, f"{URL}/api/v2/status", json={"status": "frei", "kontakt_bestaetigt": True,
+                                                                    "bestaetigung_moeglich": True})
+    eltern.post("/einstellungen/tracker/1/status")
+    assert "Adresse beim Tracker bestätigt" in eltern.get("/einstellungen/tracker").get_data(as_text=True)
+    # älterer Tracker ohne Angaben: Stand bleibt
+    responses.replace(responses.GET, f"{URL}/api/v2/status", json={"status": "frei"})
+    eltern.post("/einstellungen/tracker/1/status")
+    assert conn_app.execute("select tracker_bestaetigt from school").fetchone()[0] == 1
+
+
+@responses.activate
+def test_status_ohne_mailversand_zeigt_nichts(eltern, app, conn_app):
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    conn_app.execute("insert into setting(key,value) values ('tracker_url', ?)", (URL,)); conn_app.commit()
+    responses.get(f"{URL}/api/v2/status", json={"status": "wartend", "kontakt_bestaetigt": False,
+                                                 "bestaetigung_moeglich": False, "bestaetigung_noetig": False})
+    eltern.post("/einstellungen/tracker/1/status")
+    html = eltern.get("/einstellungen/tracker").get_data(as_text=True)
+    assert "bestätigt" not in html.split("<h2>", 1)[1]
+
+
+@responses.activate
+def test_bestaetigung_erneut_anfordern(eltern, app, conn_app):
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    conn_app.execute("insert into setting(key,value) values ('tracker_url', ?)", (URL,)); conn_app.commit()
+    responses.post(f"{URL}/api/v2/bestaetigung", json={"gesendet": True})
+    r = eltern.post("/einstellungen/tracker/1/bestaetigung")
+    assert r.status_code == 200 and "Bestätigungsmail gesendet" in r.get_data(as_text=True)
+    assert responses.calls[0].request.headers["Authorization"] == f"Bearer {TOKEN}"
+    responses.replace(responses.POST, f"{URL}/api/v2/bestaetigung", status=409, json={"fehler": "gerade erst gesendet"})
+    r = eltern.post("/einstellungen/tracker/1/bestaetigung")
+    assert r.status_code == 502 and "gerade erst gesendet" in r.get_data(as_text=True)
+    responses.replace(responses.POST, f"{URL}/api/v2/bestaetigung", status=404)
+    assert "keine E-Mail-Bestätigung" in eltern.post("/einstellungen/tracker/1/bestaetigung").get_data(as_text=True)

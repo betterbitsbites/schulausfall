@@ -10,13 +10,15 @@ erscheint, wenn derselbe Zugang auch in einer anderen Instanz eingerichtet ist. 
 Gemeldet werden der Vertretungsplan aus DSBmobile (ganze Schule) Lanis-Klassen mit Stundenplan (jede Stunde mit Status) und Klassen mit Stundenplan von Hand (angetippte Ausfälle; nicht Angetipptes zählt als stattgefunden).</p>
 <form method="post" action="{{ url_for('tracker.einstellungen') }}" class="card">
   <label>Tracker-Adresse <input name="url" value="{{ werte.get('tracker_url', '') }}" placeholder="http://<ip>:8090" size="32"></label>
-  <label>Kontakt (für den Betreiber des Trackers, optional) <input name="kontakt" value="{{ werte.get('tracker_kontakt', '') }}" maxlength="200" size="32"></label>
+  <label>Kontakt (für den Betreiber des Trackers, optional; eine E-Mail-Adresse lässt sich beim Tracker bestätigen)
+    <input name="kontakt" value="{{ werte.get('tracker_kontakt', '') }}" maxlength="200" size="32"></label>
   <button>Speichern</button>
 </form>
 {% for s in schulen %}
 <div class="card">
   <h2>{{ s.name }}</h2>
   {% if fehler.get(s.id) %}<p class="hinweis-rot">{{ fehler[s.id] }}</p>{% endif %}
+  {% if meldung.get(s.id) %}<p class="hinweis">{{ meldung[s.id] }}</p>{% endif %}
   <form method="post" action="{{ url_for('tracker.angaben', sid=s.id) }}">
     <label>Kreisschlüssel <input name="kreis" value="{{ s.kreis or '' }}" pattern="\d{5}" size="6" required
       title="5 Ziffern, z. B. 06611 für Kassel"></label>
@@ -34,6 +36,12 @@ Gemeldet werden der Vertretungsplan aus DSBmobile (ganze Schule) Lanis-Klassen m
       {% if s.tracker_status == 'wartend' %}(der Betreiber muss die Anmeldung noch freigeben){% endif %}
       · Senden: {% if s.tracker_gestoppt %}<span class="hinweis-rot">gestoppt – {{ s.tracker_gestoppt }}</span>
       {% elif s.tracker_zustimmung %}eingeschaltet seit {{ s.tracker_zustimmung[:10] }}{% else %}aus{% endif %}</p>
+    {% if s.tracker_bestaetigt == 1 %}<p>E-Mail-Adresse beim Tracker bestätigt.</p>
+    {% elif s.tracker_bestaetigt == 0 %}<p{% if s.tracker_bestaetigung_noetig %} class="hinweis"{% endif %}>E-Mail-Adresse noch nicht bestätigt:
+      Der Tracker hat einen Link an den Kontakt geschickt{% if s.tracker_bestaetigung_noetig %}; ohne Bestätigung wird die Instanz nicht freigegeben{% endif %}.
+      Danach „Status abfragen“.
+      <form method="post" action="{{ url_for('tracker.bestaetigung', sid=s.id) }}" class="inline"><button class="link">Mail erneut senden</button></form></p>
+    {% endif %}
     {% if (s.tracker_url or '') != (werte.get('tracker_url') or '').rstrip('/') %}
     <p class="hinweis-rot">Angemeldet bei {{ s.tracker_url or 'unbekannter Adresse' }}, eingestellt ist eine andere Adresse.
       Es wird nichts gesendet. Für den neuen Tracker die Anmeldung entfernen und neu anmelden.</p>

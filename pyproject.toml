@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "schulausfall"
-version = "0.14.4"
+version = "0.14.5"
 requires-python = ">=3.11"
 dependencies = [
   "flask>=3.0",

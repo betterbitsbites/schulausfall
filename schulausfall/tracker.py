@@ -118,8 +118,27 @@ def anmelden(conn, school_id: int, key_file: str, session=None) -> None:
         raise TrackerFehler("Unerwartete Antwort des Trackers (stimmt die Adresse?)") from None
     with conn:
         conn.execute("update school set tracker_instanz=?, tracker_token_enc=?, tracker_status=?, "
-                     "tracker_gestoppt=null, tracker_url=? where id=?",
-                     (instanz, crypto.encrypt(token, key_file), d.get("status", "wartend"), url, school_id))
+                     "tracker_gestoppt=null, tracker_url=?, tracker_bestaetigt=?, tracker_bestaetigung_noetig=0 where id=?",
+                     (instanz, crypto.encrypt(token, key_file), d.get("status", "wartend"), url,
+                      0 if d.get("bestaetigung_gesendet") else None, school_id))
+
+
+def bestaetigung_anfordern(conn, school_id: int, key_file: str, session=None) -> str:
+    """Bestätigungsmail beim Tracker erneut anfordern; Rückgabe: Text für die Seite."""
+    s = conn.execute("select * from school where id=?", (school_id,)).fetchone()
+    url = _basis_der_anmeldung(conn, s)
+    try:
+        r = (session or requests).post(f"{url}/api/v2/bestaetigung", timeout=TIMEOUT,
+                                       headers={"Authorization": f"Bearer {_token(s, key_file)}"})
+    except requests.RequestException as e:
+        raise TrackerFehler(f"Tracker nicht erreichbar ({type(e).__name__})") from None
+    if r.status_code == 200:
+        with conn:
+            conn.execute("update school set tracker_bestaetigt=0 where id=? and tracker_bestaetigt is null", (school_id,))
+        return "Bestätigungsmail gesendet. Bitte den Link in der Mail öffnen."
+    if r.status_code == 404:
+        raise TrackerFehler("Dieser Tracker kennt keine E-Mail-Bestätigung.")
+    raise TrackerFehler(f"Nicht gesendet: {_fehlertext(r)}")
 
 
 def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
@@ -137,9 +156,14 @@ def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
     except requests.RequestException:
         return s["tracker_status"] or "unbekannt"
     gestoppt = None
+    bestaetigt, noetig = s["tracker_bestaetigt"], s["tracker_bestaetigung_noetig"]
     if r.status_code == 200:
         try:
-            status = str(r.json().get("status", "unbekannt"))
+            d = r.json()
+            status = str(d.get("status", "unbekannt"))
+            if "kontakt_bestaetigt" in d:  # ältere Tracker ohne E-Mail-Bestätigung liefern das nicht
+                bestaetigt = 1 if d["kontakt_bestaetigt"] else (0 if d.get("bestaetigung_moeglich") else None)
+                noetig = 1 if d.get("bestaetigung_noetig") else 0
         except (ValueError, AttributeError):
             return s["tracker_status"] or "unbekannt"
     elif r.status_code in (401, 403):
@@ -147,7 +171,8 @@ def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
     else:
         return s["tracker_status"] or "unbekannt"
     with conn:
-        conn.execute("update school set tracker_status=? where id=?", (status, school_id))
+        conn.execute("update school set tracker_status=?, tracker_bestaetigt=?, tracker_bestaetigung_noetig=? where id=?",
+                     (status, bestaetigt, noetig, school_id))
         if gestoppt:
             conn.execute("update school set tracker_gestoppt=? where id=?", (gestoppt, school_id))
     return status
