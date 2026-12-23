@@ -13,7 +13,25 @@
   <a class="button hell" href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), vorlage='ganzer_tag') }}">Ganzer Tag ausgefallen</a>
   {% if z.student_id %}<a class="button hell" href="{{ url_for('kalender.eintrag_neu', ziel=z.ziel, datum=day.isoformat(), vorlage='krank') }}">Krank / gefehlt</a>{% endif %}
 </p>
+{% if day.weekday() < 5 %}
+{% if eigener_frei %}
+<form method="post" action="{{ url_for('kalender.schulfrei', ziel=z.ziel, datum=day.isoformat()) }}" class="card">
+  Schulfrei an der {{ schule.name }}: <b>{{ eigener_frei.name }}</b> (von Hand eingetragen; zählt nicht als Schultag)
+  {% if eigener_frei.datum_von == day.isoformat() and eigener_frei.datum_bis == day.isoformat() %}<button name="aktion" value="zuruecknehmen" class="link">zurücknehmen</button>
+  {% else %}<a href="{{ url_for('web.ferien') }}">unter Ferien ändern</a>{% endif %}
+</form>
+{% elif not frei %}
+<details class="card"><summary>Schulfrei (z. B. beweglicher Ferientag)</summary>
+<form method="post" action="{{ url_for('kalender.schulfrei', ziel=z.ziel, datum=day.isoformat()) }}">
+  <p class="muted">Der Tag zählt dann für alle Klassen der {{ schule.name }} nicht als Schultag, also auch nicht als Ausfall.
+  Anders als „Ganzer Tag ausgefallen“.</p>
+  <label>Bezeichnung <input name="name" value="Beweglicher Ferientag" maxlength="80"></label>
+  <button>Als schulfrei eintragen</button>
+</form></details>
 {% endif %}
+{% endif %}
+{% endif %}
+{% if frei and not eigener_frei %}<p class="muted">Schulfrei: {{ frei }}</p>{% endif %}
 {% if lessons %}
 <div class="card"><table class="stunden tagstunden">
   <thead><tr><th>Std.</th><th>Zeit</th><th>Fach</th><th>Status</th><th>Grund</th>{% if g.user.role == 'eltern' %}<th></th>{% endif %}</tr></thead>

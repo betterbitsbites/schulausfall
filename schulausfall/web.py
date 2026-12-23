@@ -307,7 +307,8 @@ def ferien():
             conn.execute("insert into holiday(bundesland, datum_von, datum_bis, name, quelle) values (?,?,?,?,'manuell')",
                          (bl, von.isoformat(), bis.isoformat(), name))
         return redirect(url_for("web.ferien"))
-    rows = conn.execute("select * from holiday where datum_bis>=? order by datum_von",
+    rows = conn.execute("""select h.*, s.name schule from holiday h left join school s on s.id=h.school_id
+                           where h.datum_bis>=? order by h.datum_von""",
                         (date(heute().year - 1, 8, 1).isoformat(),)).fetchall()
     return render_template("ferien.html", rows=rows, laender=laender, bundeslaender=BUNDESLAENDER)
 

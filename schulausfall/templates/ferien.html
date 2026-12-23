@@ -16,7 +16,7 @@ Weitere Schließtage (z. B. Konferenzen) hier eintragen. An schulfreien Tagen z�
   <thead><tr><th>von</th><th>bis</th><th>Bezeichnung</th><th>Quelle</th><th></th></tr></thead>
   <tbody>{% for r in rows %}<tr>
     <td>{{ r.datum_von | datum }}</td><td>{{ r.datum_bis | datum }}</td><td>{{ r.name }}</td>
-    <td>{{ {"api": "automatisch (Land)", "lanis": "Lanis-Schulkalender", "manuell": "manuell"}[r.quelle] }}{% if laender|length > 1 %} ({{ r.bundesland }}){% endif %}</td>
+    <td>{{ {"api": "automatisch (Land)", "lanis": "Lanis-Schulkalender", "manuell": "manuell"}[r.quelle] }}{% if r.schule %}, nur {{ r.schule }}{% elif laender|length > 1 %} ({{ r.bundesland }}){% endif %}</td>
     <td>{% if r.quelle == "manuell" %}<form method="post" action="{{ url_for('web.ferien_loeschen', hid=r.id) }}">
       <button>löschen</button></form>{% endif %}</td>
   </tr>{% else %}<tr><td colspan="5">Noch keine Einträge – der automatische Abruf läuft beim Start und täglich um 5 Uhr.</td></tr>{% endfor %}</tbody>

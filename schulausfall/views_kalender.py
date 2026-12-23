@@ -6,6 +6,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from .auth import login_required
 from .db import get_db
 from .faecher import FAECHER
+from .holidays import is_schulfrei
 from .status import day_lessons, lessons_range
 
 bp = Blueprint("kalender", __name__)
@@ -103,10 +104,43 @@ def tag(ziel, datum):
         abort(404)
     conn = get_db()
     lessons = day_lessons(conn, z["klasse_id"], day, z["student_id"])
+    schule = conn.execute("select name, bundesland from school where id=?", (z["school_id"],)).fetchone()
+    frei = is_schulfrei(conn, schule["bundesland"], day, z["school_id"])
+    eigener = conn.execute("""select * from holiday where school_id=? and quelle='manuell' and datum_von<=? and datum_bis>=?
+                              order by id limit 1""", (z["school_id"], datum, datum)).fetchone()
     return render_template("tag.html", z=z, day=day, lessons=lessons, zeiten=zeiten(conn, z["school_id"]),
+                           frei=frei, eigener_frei=eigener, schule=schule,
                            faecher=FAECHER, entries=_entries_for(conn, z, day),
                            prev=day - timedelta(days=3 if day.weekday() == 0 else 1),
                            nxt=day + timedelta(days=3 if day.weekday() == 4 else 1))
+
+
+@bp.post("/tag/<ziel>/<datum>/schulfrei")
+@login_required("eltern")
+def schulfrei(ziel, datum):
+    """Tag für die Schule der Klasse als schulfrei eintragen (beweglicher Ferientag, Pädagogischer Tag …) oder
+    einen solchen Eintrag zurücknehmen. Für Klassen ohne Lanis-Schulkalender (#7)."""
+    from .api import gleiche_herkunft
+    if not gleiche_herkunft():
+        abort(403)
+    z = resolve_ziel(ziel)
+    try:
+        day = date.fromisoformat(datum)
+    except ValueError:
+        abort(404)
+    conn = get_db()
+    with conn:
+        if request.form.get("aktion") == "zuruecknehmen":
+            conn.execute("""delete from holiday where school_id=? and quelle='manuell' and datum_von=? and datum_bis=?""",
+                         (z["school_id"], datum, datum))
+        else:
+            name = request.form.get("name", "").strip()[:80] or "Schulfrei"
+            bl = conn.execute("select bundesland from school where id=?", (z["school_id"],)).fetchone()[0]
+            if not conn.execute("select 1 from holiday where school_id=? and quelle='manuell' and datum_von=? and datum_bis=?",
+                                (z["school_id"], datum, datum)).fetchone():
+                conn.execute("""insert into holiday(bundesland, school_id, datum_von, datum_bis, name, quelle)
+                                values (?,?,?,?,?,'manuell')""", (bl, z["school_id"], datum, datum, name))
+    return redirect(url_for("kalender.tag", ziel=ziel, datum=day.isoformat()))
 
 
 def _int(v):

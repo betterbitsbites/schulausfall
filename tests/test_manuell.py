@@ -117,3 +117,44 @@ def test_plan_anlegen_ueberschreibt_vorhandenen_nicht(eltern, m):
     r = eltern.post("/plan/1/neu", data={"gueltig_ab": "2026-12-01"})
     assert r.headers["Location"].endswith("/plan/version/1")
     assert m.execute("select count(*) from plan_entry where plan_version_id=1").fetchone()[0] == 15
+
+
+# --- #7: schulfrei in der Tagesansicht ---
+
+def test_schulfrei_eintragen_und_zuruecknehmen(eltern, m):
+    html = eltern.get("/tag/k1/2026-12-10").get_data(as_text=True)
+    assert "Als schulfrei eintragen" in html
+    r = eltern.post("/tag/k1/2026-12-10/schulfrei", data={"name": "Beweglicher Ferientag"})
+    assert r.status_code == 302
+    h = m.execute("select school_id, datum_von, datum_bis, name, quelle from holiday").fetchone()
+    assert tuple(h) == (1, "2026-12-10", "2026-12-10", "Beweglicher Ferientag", "manuell")
+    assert day_lessons(m, 1, DO) == []
+    html = eltern.get("/tag/k1/2026-12-10").get_data(as_text=True)
+    assert "Schulfrei an der" in html and "zurücknehmen" in html and "Als schulfrei eintragen" not in html
+    # doppelt eintragen legt keinen zweiten an
+    eltern.post("/tag/k1/2026-12-10/schulfrei", data={"name": "x"})
+    assert m.execute("select count(*) from holiday").fetchone()[0] == 1
+    eltern.post("/tag/k1/2026-12-10/schulfrei", data={"aktion": "zuruecknehmen"})
+    assert m.execute("select count(*) from holiday").fetchone()[0] == 0
+    assert len(day_lessons(m, 1, DO)) == 3
+
+
+def test_schulfrei_zaehlt_nicht_in_der_meldung(eltern, m):
+    eltern.post("/tag/k1/2026-12-10/schulfrei", data={"name": "Pädagogischer Tag"})
+    m_ = meldung_plan.meldung(m, 1, date(2026, 12, 9), date(2026, 12, 11), erfassung="manuell")
+    tage = {t["datum"] for k in m_["klassen"] for t in k["tage"]}
+    assert "2026-12-10" not in tage and "2026-12-09" in tage
+
+
+def test_schulfrei_nur_fuer_eigene_schule_und_eltern(app, eltern, m):
+    m.execute("insert into school(id,name,lanis_school_id) values (2,'Andere','8888')")
+    m.execute("insert into klasse(id,school_id,name) values (2,2,'05a')")
+    m.commit()
+    eltern.post("/tag/k1/2026-12-10/schulfrei", data={})
+    assert m.execute("select name, school_id from holiday").fetchone()[:] == ("Schulfrei", 1)
+    from schulausfall.holidays import is_schulfrei
+    assert is_schulfrei(m, "HE", DO, 2) is None
+    name = m.execute("select name from school where id=1").fetchone()[0]
+    assert f"nur {name}" in eltern.get("/ferien").get_data(as_text=True)
+    assert app.test_client().post("/tag/k1/2026-12-11/schulfrei").status_code in (302, 401, 403)
+    assert m.execute("select count(*) from holiday").fetchone()[0] == 1
