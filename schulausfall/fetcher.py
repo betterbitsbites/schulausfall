@@ -221,6 +221,12 @@ def erstabruf(conn, key_file: str, school_id: int | None = None, student_id: int
             except Exception as e:
                 log.warning("Erstabruf %s: %s", name, type(e).__name__)
                 return
+    if student_id is not None:  # neuer Lanis-Zugang: gleich prüfen, ob ihn eine andere Instanz nutzt (#10)
+        from . import tracker
+        try:
+            tracker.zugaenge_abgleichen(conn, r["school_id"], key_file)
+        except Exception as e:  # noqa: BLE001 – Hinweis ist nur ein Zusatz
+            log.info("Zugangsabgleich: %s", type(e).__name__)
 
 
 def erstabruf_im_hintergrund(app, **ziel) -> None:
@@ -272,6 +278,7 @@ def _run_job(name: str, conn, app, now: datetime | None = None) -> None:
         for sid in tracker.schulen_zum_senden(conn):
             try:
                 tracker.status_abfragen(conn, sid, app.config["KEY_FILE"])
+                tracker.zugaenge_abgleichen(conn, sid, app.config["KEY_FILE"])
                 tracker.senden(conn, sid, app.config["KEY_FILE"], datetime.now().date())
             except Exception as e:  # eine Schule darf die anderen nicht blockieren
                 log.warning("Tracker Schule %s: %s", sid, type(e).__name__)

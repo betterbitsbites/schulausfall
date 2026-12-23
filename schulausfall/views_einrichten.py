@@ -27,11 +27,12 @@ def _letzter_dsb(conn, school_id):
 
 def zugaenge(conn) -> list[dict]:
     out = []
-    for r in conn.execute(f"""select st.id, st.name, st.fetch_enabled, k.id klasse_id, k.name klasse, s.name schule
+    for r in conn.execute(f"""select st.id, st.name, st.fetch_enabled, st.lanis_doppelt, k.id klasse_id, k.name klasse, s.name schule
                               from student st join klasse k on k.id=st.klasse_id join school s on s.id=k.school_id
                               where st.lanis_user is not null and st.lanis_user<>'' order by s.name, st.name"""):
         out.append({"art": "lanis", "id": r["id"], "titel": f"{r['name']} · {r['klasse']}", "schule": r["schule"],
-                    "aktiv": bool(r["fetch_enabled"]), "letzter": _letzter_lanis(conn, r["klasse_id"])})
+                    "aktiv": bool(r["fetch_enabled"]), "letzter": _letzter_lanis(conn, r["klasse_id"]),
+                    "doppelt": r["lanis_doppelt"]})
     for s in conn.execute("select id, name from school where dsb_user is not null order by name"):
         out.append({"art": "dsb", "id": s["id"], "titel": "Vertretungsplan der Schule", "schule": s["name"],
                     "aktiv": True, "letzter": _letzter_dsb(conn, s["id"])})

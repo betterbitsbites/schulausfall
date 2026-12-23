@@ -3,6 +3,9 @@
 {% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand', 'ohne': 'Ohne Zugang'} %}
 <p><a href="{{ url_for('einrichten.start') }}">← Einrichten</a></p>
 <h1>{{ arten[z.art] }} · {{ z.schule }} <span class="muted">{{ z.titel }}</span></h1>
+{% if z.doppelt %}<p class="hinweis">Dieser Lanis-Zugang wird auch in einer anderen Schulausfall-Instanz genutzt (festgestellt über den Tracker
+    am {{ z.doppelt }}), zum Beispiel vom anderen Elternteil. Bitte nur in einer Instanz einrichten: sonst wird Lanis doppelt
+    abgerufen und die Klasse doppelt gemeldet.</p>{% endif %}
 <div class="card"><ul class="liste">{% for text, url in links %}<li><a href="{{ url }}">{{ text }}</a></li>{% endfor %}</ul></div>
 {% if zeiten %}
 <div class="card">

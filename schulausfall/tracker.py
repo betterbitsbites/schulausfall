@@ -153,6 +153,44 @@ def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
     return status
 
 
+def zugang_schluessel(schulnummer: str, benutzer: str) -> str:
+    """Nicht umkehrbarer Schlüssel eines Lanis-Zugangs für den Abgleich (#10); nie der Benutzername selbst."""
+    import hashlib
+    return hashlib.sha256(f"{str(schulnummer).strip()}:{benutzer.strip().lower()}".encode()).hexdigest()
+
+
+def zugaenge_abgleichen(conn, school_id: int, key_file: str, session=None) -> int | None:
+    """Lanis-Zugänge der Schule mit dem Tracker abgleichen; markiert doppelt genutzte (student.lanis_doppelt).
+    Nur bei angemeldeter Schule mit eingeschaltetem Senden. Rückgabe: Anzahl doppelter oder None (nicht abgeglichen)."""
+    s = conn.execute("select * from school where id=?", (school_id,)).fetchone()
+    if not s or not s["tracker_token_enc"] or not s["tracker_zustimmung"] or s["tracker_gestoppt"]:
+        return None
+    try:
+        url = _basis_der_anmeldung(conn, s)
+        token = _token(s, key_file)
+    except Exception:  # Adresse geändert, Entschlüsselung: nichts senden
+        return None
+    kinder = conn.execute("""select st.id, st.lanis_user from student st join klasse k on k.id=st.klasse_id
+                             where k.school_id=? and st.lanis_user is not null and st.lanis_user<>''""",
+                          (school_id,)).fetchall()
+    schluessel = {st["id"]: zugang_schluessel(s["lanis_school_id"], st["lanis_user"]) for st in kinder}
+    try:
+        r = (session or requests).post(f"{url}/api/v2/zugang", timeout=10,
+                                       json={"zugaenge": sorted(set(schluessel.values()))},
+                                       headers={"Authorization": f"Bearer {token}"})
+        doppelt = set(r.json()["doppelt"]) if r.status_code == 200 else None
+    except Exception as e:  # Netz, ältere Tracker ohne Abgleich (404): Hinweis unverändert lassen
+        log.info("Zugangsabgleich Schule %s: %s", school_id, type(e).__name__)
+        return None
+    if doppelt is None or not isinstance(doppelt, set):
+        return None
+    heute = date.today().isoformat()
+    with conn:
+        for sid, k in schluessel.items():
+            conn.execute("update student set lanis_doppelt=? where id=?", (heute if k in doppelt else None, sid))
+    return sum(1 for k in schluessel.values() if k in doppelt)
+
+
 def _von(heute: date) -> date:
     sj_beginn = date(heute.year if heute.month >= 8 else heute.year - 1, 8, 1)
     return max(heute - timedelta(days=RUECKWIRKEND), sj_beginn)

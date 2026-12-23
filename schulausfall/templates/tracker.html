@@ -4,7 +4,8 @@
 <p>Der <a href="https://github.com/betterbitsbites/schulausfall-tracker">Tracker</a> wertet Unterrichtsausfall
 schulübergreifend aus. Gesendet werden die Schule (Name, Schulnummer, Kreis, Schulform), bei der Anmeldung der
 Kontakt, und Klassendaten: Klasse, Stufe, Tag, Stunde, Fach und Kategorie – nie Namen von Personen, Lehrkräfte, Räume
-oder Texte. Gesendet wird erst nach Ihrer Zustimmung, je Schule. Zeitplan:
+oder Texte. Dazu je Lanis-Zugang ein nicht umkehrbarer Schlüssel (nie der Benutzername), damit ein Hinweis
+erscheint, wenn derselbe Zugang auch in einer anderen Instanz eingerichtet ist. Gesendet wird erst nach Ihrer Zustimmung, je Schule. Zeitplan:
 <a href="{{ url_for('web.einstellungen_abrufe') }}">Einstellungen → Abrufzeiten</a> (Tracker).
 Gemeldet werden der Vertretungsplan aus DSBmobile (ganze Schule) Lanis-Klassen mit Stundenplan (jede Stunde mit Status) und Klassen mit Stundenplan von Hand (angetippte Ausfälle; nicht Angetipptes zählt als stattgefunden).</p>
 <form method="post" action="{{ url_for('tracker.einstellungen') }}" class="card">

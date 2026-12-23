@@ -100,6 +100,7 @@ def status(sid):
         tracker.status_abfragen(get_db(), sid, current_app.config["KEY_FILE"])
     except tracker.TrackerFehler as e:
         return _seite({sid: str(e)}, 502)
+    tracker.zugaenge_abgleichen(get_db(), sid, current_app.config["KEY_FILE"])
     return redirect(url_for("tracker.seite"))
 
 
@@ -136,6 +137,8 @@ def zustimmung(sid):
                          "where id=?", (jetzt, jetzt, sid))
         else:
             conn.execute("update school set tracker_zustimmung=null, tracker_zustimmung_plan=null where id=?", (sid,))
+    if request.form.get("aktion") == "an":
+        tracker.zugaenge_abgleichen(conn, sid, current_app.config["KEY_FILE"])
     return redirect(url_for("tracker.seite"))
 
 

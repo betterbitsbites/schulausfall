@@ -8,6 +8,7 @@
   {% for z in zugaenge if z.art != 'ohne' %}
     <li><a href="{{ url_for('einrichten.zugang', art=z.art, oid=z.id) }}"><strong>{{ arten[z.art] }}</strong> · {{ z.schule }} · {{ z.titel }}</a>
       {% if not z.aktiv %}<span class="muted">· Abruf aus</span>{% endif %}
+      {% if z.doppelt %}<span class="error">· auch in einer anderen Instanz eingerichtet</span>{% endif %}
       {% if z.letzter %}<span class="{{ '' if z.letzter.ok else 'error' }}">· {{ 'ok' if z.letzter.ok else 'Fehler' }} {{ z.letzter.zeit | replace('T', ' ') }}{% if not z.letzter.ok and z.letzter.fehler %}: {{ z.letzter.fehler }}{% endif %}</span>{% endif %}
     </li>
   {% else %}<li class="muted">Noch kein Zugang.</li>{% endfor %}

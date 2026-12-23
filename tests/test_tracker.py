@@ -190,11 +190,13 @@ def test_job_tracker_sendet_je_schule_und_faengt_fehler(conn, schule, key_file, 
         return True
     monkeypatch.setattr(tracker, "status_abfragen", lambda c, sid, k, session=None: "frei")
     monkeypatch.setattr(tracker, "senden", senden)
+    abgeglichen = []
+    monkeypatch.setattr(tracker, "zugaenge_abgleichen", lambda c, sid, k, session=None: abgeglichen.append(sid))
 
     class App:
         config = {"KEY_FILE": key_file}
     fetcher._run_job("tracker", conn, App)
-    assert gesendet == [1, 2]
+    assert gesendet == [1, 2] and abgeglichen == [1, 2]
 
 
 # --- Review-Befunde ---------------------------------------------------------------------
@@ -432,3 +434,69 @@ def test_zwei_schreibweisen_einer_klasse_werden_zusammengefuehrt():
     assert len(out["klassen"]) == 1 and out["klassen"][0]["name"] == "09a"
     tage = {t["datum"]: [s["stunde"] for s in t["stunden"]] for t in out["klassen"][0]["tage"]}
     assert tage == {"2026-12-10": [1, 2], "2026-12-11": []}
+
+
+# --- #10: doppelt genutzte Lanis-Zugänge ---
+
+def _lanis_kinder(conn):
+    conn.execute("insert into klasse(id,school_id,name) values (7,1,'07b')")
+    conn.execute("insert into student(id,name,klasse_id,lanis_user) values (7,'A',7,' Max.Muster ')")
+    conn.execute("insert into student(id,name,klasse_id,lanis_user) values (8,'B',7,'erika.muster')")
+    conn.execute("insert into student(id,name,klasse_id) values (9,'C',7)")  # ohne Lanis
+    conn.commit()
+
+
+def test_zugang_schluessel_ohne_klartext():
+    k = tracker.zugang_schluessel("9999", " Max.Muster ")
+    assert k == tracker.zugang_schluessel("9999", "max.muster") and len(k) == 64 and "max" not in k
+    assert k != tracker.zugang_schluessel("9998", "max.muster")
+
+
+@responses.activate
+def test_abgleich_markiert_doppelte(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _lanis_kinder(conn)
+    a = tracker.zugang_schluessel("9999", "max.muster")
+    responses.post(f"{URL}/api/v2/zugang", json={"doppelt": [a]})
+    assert tracker.zugaenge_abgleichen(conn, 1, key_file) == 1
+    body = json.loads(responses.calls[0].request.body)
+    assert sorted(body["zugaenge"]) == sorted([a, tracker.zugang_schluessel("9999", "erika.muster")])
+    assert "muster" not in responses.calls[0].request.body.decode()
+    assert responses.calls[0].request.headers["Authorization"] == f"Bearer {TOKEN}"
+    flags = dict(conn.execute("select id, lanis_doppelt from student").fetchall())
+    assert flags[7] and flags[8] is None and flags[9] is None
+    responses.replace(responses.POST, f"{URL}/api/v2/zugang", json={"doppelt": []})
+    assert tracker.zugaenge_abgleichen(conn, 1, key_file) == 0
+    assert conn.execute("select lanis_doppelt from student where id=7").fetchone()[0] is None
+
+
+@responses.activate
+def test_abgleich_nur_mit_zustimmung_und_passender_adresse(conn, schule, key_file):
+    _lanis_kinder(conn)
+    angemeldet(conn, key_file, zustimmung=False)
+    assert tracker.zugaenge_abgleichen(conn, 1, key_file) is None
+    angemeldet(conn, key_file)
+    conn.execute("update setting set value='http://198.51.100.7:8090' where key='tracker_url'")
+    conn.commit()
+    assert tracker.zugaenge_abgleichen(conn, 1, key_file) is None
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_abgleich_alter_tracker_ohne_endpunkt_aendert_nichts(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _lanis_kinder(conn)
+    conn.execute("update student set lanis_doppelt='2026-12-01' where id=7")
+    conn.commit()
+    responses.post(f"{URL}/api/v2/zugang", status=404)
+    assert tracker.zugaenge_abgleichen(conn, 1, key_file) is None
+    assert conn.execute("select lanis_doppelt from student where id=7").fetchone()[0] == "2026-12-01"
+
+
+def test_hinweis_in_einrichten(eltern, conn_app):
+    conn_app.execute("insert into school(id,name,lanis_school_id) values (1,'S','9999')")
+    conn_app.execute("insert into klasse(id,school_id,name) values (1,1,'07b')")
+    conn_app.execute("insert into student(id,name,klasse_id,lanis_user,lanis_doppelt) values (1,'A',1,'max','2026-12-20')")
+    conn_app.commit()
+    assert "auch in einer anderen Instanz" in eltern.get("/einrichten").get_data(as_text=True)
+    assert "auch in einer anderen Schulausfall-Instanz" in eltern.get("/einrichten/zugang/lanis/1").get_data(as_text=True)
