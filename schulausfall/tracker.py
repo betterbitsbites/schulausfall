@@ -59,6 +59,15 @@ def _basis(conn) -> str:
     return url.rstrip("/")
 
 
+def _basis_der_anmeldung(conn, s) -> str:
+    """Tracker-Adresse, aber nur wenn sie die der Anmeldung ist: das Token geht nie an einen anderen Server."""
+    url = _basis(conn)
+    if (s["tracker_url"] or "").rstrip("/") != url:
+        raise TrackerFehler(f"Tracker-Adresse geändert (angemeldet bei {s['tracker_url'] or 'unbekannt'}). "
+                            "Bitte die Anmeldung entfernen und neu anmelden.")
+    return url
+
+
 def _token(s, key_file: str) -> str:
     return crypto.decrypt(s["tracker_token_enc"], key_file)
 
@@ -109,17 +118,21 @@ def anmelden(conn, school_id: int, key_file: str, session=None) -> None:
         raise TrackerFehler("Unerwartete Antwort des Trackers (stimmt die Adresse?)") from None
     with conn:
         conn.execute("update school set tracker_instanz=?, tracker_token_enc=?, tracker_status=?, "
-                     "tracker_gestoppt=null where id=?",
-                     (instanz, crypto.encrypt(token, key_file), d.get("status", "wartend"), school_id))
+                     "tracker_gestoppt=null, tracker_url=? where id=?",
+                     (instanz, crypto.encrypt(token, key_file), d.get("status", "wartend"), url, school_id))
 
 
 def status_abfragen(conn, school_id: int, key_file: str, session=None) -> str:
     s = conn.execute("select * from school where id=?", (school_id,)).fetchone()
     if not s["tracker_token_enc"]:
         return "nicht angemeldet"
+    try:
+        url = _basis_der_anmeldung(conn, s)
+    except TrackerFehler:
+        return "Adresse geändert"
     http = session or requests
     try:
-        r = http.get(f"{_basis(conn)}/api/v2/status", timeout=TIMEOUT,
+        r = http.get(f"{url}/api/v2/status", timeout=TIMEOUT,
                      headers={"Authorization": f"Bearer {_token(s, key_file)}"})
     except requests.RequestException:
         return s["tracker_status"] or "unbekannt"
@@ -244,7 +257,7 @@ def senden(conn, school_id: int, key_file: str, heute: date, session=None) -> bo
     if not s or not s["tracker_token_enc"] or not s["tracker_zustimmung"] or s["tracker_gestoppt"]:
         return False
     try:
-        url = _basis(conn)
+        url = _basis_der_anmeldung(conn, s)
         liste = meldungen(conn, school_id, heute)
         token = _token(s, key_file)
     except TrackerFehler as e:

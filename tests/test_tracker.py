@@ -24,9 +24,9 @@ def schule(conn, key_file):
 def angemeldet(conn, key_file, zustimmung=True, plan=None):
     plan = zustimmung if plan is None else plan
     conn.execute("update school set tracker_instanz='tr-1', tracker_token_enc=?, tracker_status='frei', "
-                 "tracker_zustimmung=?, tracker_zustimmung_plan=? where id=1",
+                 "tracker_zustimmung=?, tracker_zustimmung_plan=?, tracker_url=? where id=1",
                  (crypto.encrypt(TOKEN, key_file), "2026-12-11T10:00:00" if zustimmung else None,
-                  "2026-12-11T10:00:00" if plan else None))
+                  "2026-12-11T10:00:00" if plan else None, URL))
     conn.commit()
 
 
@@ -354,3 +354,49 @@ def test_einrichtung_zeigt_auf_tracker_seite_gespeicherte_schulform(eltern, conn
     conn_app.commit()
     html = eltern.get("/setup/schule").get_data(as_text=True)
     assert "<option selected>Berufliche Schule</option>" in html
+
+
+# --- Token an die Tracker-Adresse gebunden (#3) ---
+
+@responses.activate
+def test_anmelden_merkt_sich_adresse(conn, schule, key_file):
+    responses.post(f"{URL}/api/v2/anmeldung", json={"instanz": "tr-1", "token": TOKEN, "status": "wartend"},
+                   status=201)
+    conn.execute("update setting set value=? where key='tracker_url'", (URL + "/",))
+    tracker.anmelden(conn, 1, key_file)
+    assert conn.execute("select tracker_url from school where id=1").fetchone()[0] == URL
+
+
+@responses.activate
+def test_geaenderte_adresse_bekommt_kein_token(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    _dsb_tag(conn, "2026-12-10", eintraege=[(2, "Entfall", "E")])
+    conn.execute("update setting set value='http://198.51.100.7:8090' where key='tracker_url'")
+    conn.commit()
+    assert tracker.senden(conn, 1, key_file, HEUTE) is False
+    assert tracker.status_abfragen(conn, 1, key_file) == "Adresse geändert"
+    assert len(responses.calls) == 0  # das Token ging nirgendwohin
+    row = conn.execute("select * from tracker_sendung").fetchone()
+    assert "neu anmelden" in row["fehler"] and TOKEN not in row["fehler"]
+
+
+@responses.activate
+def test_gleiche_adresse_mit_schraegstrich_ist_dieselbe(conn, schule, key_file):
+    angemeldet(conn, key_file)
+    conn.execute("update setting set value=? where key='tracker_url'", (URL + "/",))
+    conn.commit()
+    responses.get(f"{URL}/api/v2/status", json={"status": "frei"})
+    assert tracker.status_abfragen(conn, 1, key_file) == "frei"
+
+
+def test_migration_uebernimmt_adresse_bestehender_anmeldungen(tmp_path):
+    from schulausfall import db
+    c = db.connect(str(tmp_path / "alt.sqlite"))
+    db.migrate(c, upto=14)
+    c.execute("insert into setting(key,value) values ('tracker_url', 'http://tracker.example/')")
+    c.execute("insert into school(id,name,lanis_school_id,tracker_token_enc) values (1,'A','1','x')")
+    c.execute("insert into school(id,name,lanis_school_id) values (2,'B','2')")
+    c.commit()
+    db.migrate(c)
+    assert [tuple(r) for r in c.execute("select id, tracker_url from school order by id")] == \
+        [(1, "http://tracker.example"), (2, None)]

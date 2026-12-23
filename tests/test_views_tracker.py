@@ -15,8 +15,8 @@ def _schule(conn):
 
 
 def _angemeldet(app, conn):
-    conn.execute("update school set tracker_instanz='tr-1', tracker_token_enc=?, tracker_status='wartend' where id=1",
-                 (crypto.encrypt(TOKEN, app.config["KEY_FILE"]),))
+    conn.execute("update school set tracker_instanz='tr-1', tracker_token_enc=?, tracker_status='wartend', "
+                 "tracker_url=? where id=1", (crypto.encrypt(TOKEN, app.config["KEY_FILE"]), URL))
     conn.commit()
 
 
@@ -155,3 +155,15 @@ def test_zustimmung_setzt_auch_plan(app, eltern, conn_app):
     assert conn_app.execute("select tracker_zustimmung_plan from school").fetchone()[0]
     eltern.post("/einstellungen/tracker/1/zustimmung", data={"aktion": "aus"})
     assert conn_app.execute("select tracker_zustimmung_plan from school").fetchone()[0] is None
+
+
+def test_hinweis_bei_geaenderter_adresse(app, eltern, conn_app):
+    _schule(conn_app)
+    _angemeldet(app, conn_app)
+    conn_app.execute("insert into setting(key,value) values ('tracker_url', 'http://198.51.100.7:8090')")
+    conn_app.commit()
+    html = eltern.get("/einstellungen/tracker").get_data(as_text=True)
+    assert "Es wird nichts gesendet" in html
+    conn_app.execute("update setting set value=? where key='tracker_url'", (URL + "/",))
+    conn_app.commit()
+    assert "Es wird nichts gesendet" not in eltern.get("/einstellungen/tracker").get_data(as_text=True)
