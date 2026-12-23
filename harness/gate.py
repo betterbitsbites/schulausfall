@@ -9,6 +9,10 @@ Exit codes
   1  a human is needed: MAX_ATTEMPTS failures in a row (see harness/FAILED),
      or a tool is missing / gate.json is broken
 
+All messages go to stderr. stdout only gets "{}", because Codex accepts nothing
+but JSON from a Stop hook, and Claude Code ignores exit 2 when stdout is empty
+and stderr looks like a missing script ("No such file ...").
+
 After a pass the counter starts again. While harness/FAILED exists, failures are
 only reported (exit 1), so an agent cannot loop forever; it disappears with the
 next pass, or delete it to allow new attempts.
@@ -30,6 +34,10 @@ ROOT = HARNESS.parent
 STATE = HARNESS / ".state.json"
 FAILED = HARNESS / "FAILED"
 LOG = HARNESS / "last.log"
+
+
+def say(text):
+    print(text, file=sys.stderr)
 
 
 class SetupError(Exception):
@@ -82,6 +90,8 @@ def run(check):
         return 124, f"{out}\ntimeout after {TIMEOUT} s"
     if "-m" in cmd and f"No module named {cmd[cmd.index('-m') + 1]}" in out:
         raise SetupError(f"{check['name']}: {out.strip().splitlines()[-1]}")
+    if proc.returncode in (126, 127):  # shell: command not executable / not found
+        raise SetupError(f"{check['name']}: {(out.strip().splitlines() or ['command not found'])[-1]}")
     return proc.returncode, out
 
 
@@ -94,7 +104,7 @@ def main():
     state = load(STATE, {})
     before = fingerprint()
     if before and before == state.get("passed") and "--force" not in sys.argv:
-        print("gate: unchanged since the last pass")
+        say("gate: unchanged since the last pass")
         return 0
 
     for check in checks:
@@ -110,22 +120,20 @@ def main():
         STATE.write_text(json.dumps({"attempts": 0 if give_up else attempt}), encoding="utf-8")
         if give_up:
             FAILED.write_text(f"{head}\n\n{tail}\n", encoding="utf-8")
-        # Not only stderr: Claude Code ignores exit 2 when stdout is empty and
-        # stderr looks like a missing script ("No such file ...").
-        print(head)
-        print(f"{head}\n{tail}\nFull output: harness/last.log", file=sys.stderr)
+        say(f"{head}\n{tail}\nFull output: harness/last.log")
         return 1 if give_up else 2
 
     STATE.write_text(json.dumps({"passed": before}), encoding="utf-8")
     FAILED.unlink(missing_ok=True)
     LOG.unlink(missing_ok=True)
-    print(f"gate: {len(checks)} checks passed")
+    say(f"gate: {len(checks)} checks passed")
     return 0
 
 
 if __name__ == "__main__":
+    print("{}", flush=True)
     try:
         sys.exit(main())
     except SetupError as err:
-        print(f"gate: not run - {err}", file=sys.stderr)
+        say(f"gate: not run - {err}")
         sys.exit(1)

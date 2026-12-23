@@ -14,8 +14,8 @@ Regeln für Menschen und Coding-Agenten. Beschreibung und Betrieb stehen in `REA
   `harness/gate.json` aus. Gibt es `harness/FAILED`, anhalten und melden, weil dann
   drei Versuche in Folge gescheitert sind und ein Mensch nachsehen muss.
 - Regeln nur in `AGENTS.md` und Skills nur in `.agents/skills/` ändern, danach
-  `python3 harness/sync.py` ausführen, weil `CLAUDE.md` und `.claude/skills/` daraus
-  erzeugt werden und Änderungen dort verloren gehen.
+  `python3 harness/sync.py` ausführen, weil `CLAUDE.md`, `.claude/skills/` und die
+  Stop-Hooks in `.claude/settings.json` und `.codex/hooks.json` erzeugt werden und Änderungen dort verloren gehen.
 
 ## Entwicklung
 
