@@ -170,15 +170,22 @@ def meldung(conn, school_id: int, heute: date) -> dict:
     return vertragsgemaess(m)
 
 
-def _klassenschluessel(name: str) -> str:
-    return re.sub(r"^0+(?=\d)", "", name.strip().lower())
+_STUFE_BUCHSTABE = re.compile(r"0*(\d{1,2})([A-Za-z])")
+
+
+def klassenname_v2(name: str) -> str:
+    """Einheitliche Schreibweise für den Tracker: Stufe zweistellig, Buchstabe klein („9a“, „9A“, „09a“ → „09a“).
+    Andere Namen („Q1“, „R7“, „05/1“) bleiben, wie sie sind. So zählt eine Klasse nie unter zwei Namen (#5)."""
+    name = name.strip()
+    m = _STUFE_BUCHSTABE.fullmatch(name)
+    return f"{int(m[1]):02d}{m[2].lower()}" if m and 1 <= int(m[1]) <= 13 else name
 
 
 def meldungen(conn, school_id: int, heute: date, vorschau: bool = False) -> list[dict]:
     """Alle Meldungen einer Schule: vp (DSB), plan (Lanis-Klassen mit Stundenplan) und manuell
     (Stundenplan von Hand, Ausfälle angetippt).
 
-    Lanis-Klassen bekommen die Schreibweise des Vertretungsplans (9a → 09a). Klassentage, die die
+    Alle Klassennamen werden vereinheitlicht (9a → 09a, `klassenname_v2`). Klassentage, die die
     plan-Meldung abdeckt, fehlen in der vp-Meldung, denn beim Tracker ersetzt je Instanz, Klasse und Tag
     die zuletzt angenommene Meldung die vorige; ihre vp-Einträge gehen stattdessen in den plan-Tag ein
     (ein Ausfall in einem Kurs, den der Stundenplan des Kindes nicht enthält, zählt so trotzdem).
@@ -186,14 +193,9 @@ def meldungen(conn, school_id: int, heute: date, vorschau: bool = False) -> list
     from . import meldung_plan
     s = conn.execute("select dsb_user, tracker_zustimmung_plan from school where id=?", (school_id,)).fetchone()
     vp = meldung(conn, school_id, heute) if s["dsb_user"] else None
-    namen = {}
-    if vp:
-        dsb = {_klassenschluessel(n): n for n in vp["klassenverzeichnis"]["klassen"]}
-        namen = {k["name"]: dsb[_klassenschluessel(k["name"])]
-                 for k in meldung_plan.plan_klassen(conn, school_id) if _klassenschluessel(k["name"]) in dsb}
     eigene = []
     for erfassung in ("plan", "manuell"):
-        m = meldung_plan.meldung(conn, school_id, _von(heute), heute, namen, erfassung)
+        m = meldung_plan.meldung(conn, school_id, _von(heute), heute, None, erfassung)
         m["instanz"] = _instanz(conn, school_id)
         if not (vorschau or s["tracker_zustimmung_plan"]):
             m["klassen"] = []
@@ -220,8 +222,22 @@ def vertragsgemaess(m: dict) -> dict:
     Klassennamen außerhalb des Musters, Stunden außer 1–12, gleiche Einträge; höchstens 40 je Tag."""
     kv = m.get("klassenverzeichnis")
     if kv:
-        kv["klassen"] = [n for n in kv["klassen"] if _KLASSENNAME.fullmatch(n)]
-    m["klassen"] = [k for k in m["klassen"] if _KLASSENNAME.fullmatch(k["name"])]
+        kv["klassen"] = list(dict.fromkeys(klassenname_v2(n) for n in kv["klassen"] if _KLASSENNAME.fullmatch(klassenname_v2(n))))
+    zusammen: dict[str, dict] = {}  # gleiche Klasse unter zwei Schreibweisen: Tage zusammenführen
+    for k in m["klassen"]:
+        name = klassenname_v2(k["name"])
+        if not _KLASSENNAME.fullmatch(name):
+            continue
+        if name not in zusammen:
+            zusammen[name] = dict(k, name=name, tage=[dict(t, stunden=list(t["stunden"])) for t in k["tage"]])
+            continue
+        tage = {t["datum"]: t for t in zusammen[name]["tage"]}
+        for t in k["tage"]:
+            if t["datum"] in tage:
+                tage[t["datum"]]["stunden"] += t["stunden"]
+            else:
+                zusammen[name]["tage"].append(dict(t, stunden=list(t["stunden"])))
+    m["klassen"] = list(zusammen.values())
     for k in m["klassen"]:
         for t in k["tage"]:
             gesehen, stunden = set(), []

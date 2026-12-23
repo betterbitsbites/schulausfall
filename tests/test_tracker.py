@@ -400,3 +400,35 @@ def test_migration_uebernimmt_adresse_bestehender_anmeldungen(tmp_path):
     db.migrate(c)
     assert [tuple(r) for r in c.execute("select id, tracker_url from school order by id")] == \
         [(1, "http://tracker.example"), (2, None)]
+
+
+# --- #5: eine Klasse nie unter zwei Schreibweisen ---
+
+@pytest.mark.parametrize("roh, erwartet", [("9a", "09a"), ("09a", "09a"), ("9A", "09a"), ("009a", "09a"),
+                                           (" 10c ", "10c"), ("Q1", "Q1"), ("R7", "R7"), ("05/1", "05/1"),
+                                           ("E1a", "E1a"), ("0a", "0a")])
+def test_klassenname_v2(roh, erwartet):
+    assert tracker.klassenname_v2(roh) == erwartet
+
+
+def test_plan_klasse_zweistellig_auch_ohne_dsb_verzeichnis(conn, schule, key_file):
+    """Vorher nur umgesetzt, wenn die Klasse schon im DSB-Verzeichnis stand."""
+    angemeldet(conn, key_file, plan=True)
+    _dsb_tag(conn, "2026-12-10", klasse="07a")  # 09a taucht im DSB-Plan (noch) nicht auf
+    _lanis_klasse(conn, "9a")
+    vp, plan = tracker.meldungen(conn, 1, HEUTE)
+    assert [k["name"] for k in plan["klassen"]] == ["09a"]
+
+
+def test_zwei_schreibweisen_einer_klasse_werden_zusammengefuehrt():
+    m = {"klassenverzeichnis": {"schuljahr": "2026/27", "klassen": ["9a", "09a", "9A"]},
+         "klassen": [{"name": "9a", "stufe": 9, "schuljahr": "2026/27",
+                      "tage": [{"datum": "2026-12-10", "stunden": [{"stunde": 1, "fach": "deutsch", "status": "ausfall"}]}]},
+                     {"name": "09a", "stufe": 9, "schuljahr": "2026/27",
+                      "tage": [{"datum": "2026-12-10", "stunden": [{"stunde": 2, "fach": "chemie", "status": "ausfall"}]},
+                               {"datum": "2026-12-11", "stunden": []}]}]}
+    out = tracker.vertragsgemaess(m)
+    assert out["klassenverzeichnis"]["klassen"] == ["09a"]
+    assert len(out["klassen"]) == 1 and out["klassen"][0]["name"] == "09a"
+    tage = {t["datum"]: [s["stunde"] for s in t["stunden"]] for t in out["klassen"][0]["tage"]}
+    assert tage == {"2026-12-10": [1, 2], "2026-12-11": []}
