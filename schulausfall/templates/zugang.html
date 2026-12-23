@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-{% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand'} %}
+{% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand', 'ohne': 'Ohne Zugang'} %}
 <p><a href="{{ url_for('einrichten.start') }}">← Einrichten</a></p>
 <h1>{{ arten[z.art] }} · {{ z.schule }} <span class="muted">{{ z.titel }}</span></h1>
 <div class="card"><ul class="liste">{% for text, url in links %}<li><a href="{{ url }}">{{ text }}</a></li>{% endfor %}</ul></div>
@@ -17,7 +17,7 @@
   </form>
 </div>
 {% endif %}
-{% if z.art != 'manuell' %}
+{% if z.art not in ('manuell', 'ohne') %}
 <div class="card">
   <h2>Protokoll</h2>
   <form method="post" action="{{ url_for('einrichten.jetzt_abrufen', art=z.art, oid=z.id) }}"><button>Jetzt abrufen</button></form>
@@ -45,6 +45,21 @@
 </details>
 {% if not klasse.dsb_user %}<p class="muted">Die Schule nutzt DSBmobile? <a href="/einstellungen/dsb">DSBmobile für diese Schule einrichten</a>
   – die Klasse bleibt dabei „Von Hand“, die Auswertung der Schule kommt dazu.</p>{% endif %}
+{% elif z.art == 'ohne' %}
+<div class="card">
+  <p>Für diese Klasse gibt es keinen Zugang mehr, zum Beispiel weil das Kind mit Lanis-Zugang in eine andere
+    Klasse gewechselt ist. Alle bisherigen Daten bleiben und stehen in Kalender und Statistik.</p>
+  {% if kinder %}
+  <form method="post" action="{{ url_for('einrichten.ohne_zu_von_hand', kid=z.id) }}">
+    <p class="muted">Ab dem gewählten Tag werden Ausfälle dieser Klasse von Hand angetippt; frühere Tage bleiben.</p>
+    <label>Von Hand ab <input type="date" name="ab" value="{{ heute.isoformat() }}"></label>
+    <button>Von Hand weiterführen</button>
+  </form>
+  {% else %}
+  <p class="muted">Der Klasse ist kein Kind zugeordnet. Um sie weiterzuführen, unter
+    <a href="/setup/schule">Schulen, Klassen, Kinder</a> ein Kind zuordnen oder dort einen Lanis-Zugang für die Klasse eintragen.</p>
+  {% endif %}
+</div>
 {% elif z.art == 'lanis' and klasse %}
 <details class="card">
   <summary>Lanis-Zugang fällt weg</summary>

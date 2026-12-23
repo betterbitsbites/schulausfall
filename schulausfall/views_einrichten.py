@@ -39,6 +39,16 @@ def zugaenge(conn) -> list[dict]:
                               where {MANUELL_SQL.format(k='k.id')} order by s.name, k.name"""):
         out.append({"art": "manuell", "id": k["id"], "titel": f"Klasse {k['name']}", "schule": k["schule"],
                     "aktiv": True, "letzter": None})
+    # Klassen, die weder Lanis noch „Von Hand“ sind, z. B. nach dem Klassenwechsel des Lanis-Kindes (#13):
+    # Daten bleiben, die Klasse soll erreichbar bleiben.
+    erfasst = {(z["art"], z["id"]) for z in out}
+    lanis_klassen = {r[0] for r in conn.execute(
+        "select klasse_id from student where lanis_user is not null and lanis_user<>''")}
+    for k in conn.execute("""select k.id, k.name, k.schuljahr, s.name schule from klasse k
+                             join school s on s.id=k.school_id order by k.schuljahr desc, s.name, k.name"""):
+        if k["id"] not in lanis_klassen and ("manuell", k["id"]) not in erfasst:
+            out.append({"art": "ohne", "id": k["id"], "titel": f"Klasse {k['name']} ({k['schuljahr']})",
+                        "schule": k["schule"], "aktiv": False, "letzter": _letzter_lanis(conn, k["id"])})
     return out
 
 
@@ -70,6 +80,10 @@ def zugang(art, oid):
                  ("Auswertung der Schule", f"/schule/{oid}"), ("Halbjahre", f"/zeitabschnitte/{oid}")]
         protokoll = conn.execute("""select zeit, ok, fehler, null same_as_fetch_id from dsb_abruf where school_id=?
                                     order by zeit desc, id desc limit 10""", (oid,)).fetchall()
+    elif art == "ohne":
+        links = [("Kalender", f"/kalender/k{oid}"), ("Statistik", f"/statistik/k{oid}"), ("Stundenplan", f"/plan/{oid}"),
+                 ("Klasse bearbeiten", f"/setup/klasse/{oid}"), ("Schulen, Klassen, Kinder", "/setup/schule")]
+        protokoll = []
     else:
         kind = conn.execute("select id from student where klasse_id=? order by id limit 1", (oid,)).fetchone()
         links = [("Stundenplan", f"/plan/{oid}"), ("Klasse bearbeiten (Tracking ab)", f"/setup/klasse/{oid}"),
@@ -78,14 +92,15 @@ def zugang(art, oid):
         protokoll = []
     from .web import heute
     klasse = conn.execute("""select k.name, s.lanis_school_id, s.dsb_user from klasse k join school s on s.id=k.school_id
-                             where k.id=?""", (oid if art == "manuell" else st["klasse_id"] if art == "lanis" else 0,)).fetchone()
-    return render_template("zugang.html", z=z, links=links, protokoll=protokoll, klasse=klasse, heute=heute(),
+                             where k.id=?""", (oid if art in ("manuell", "ohne") else st["klasse_id"] if art == "lanis" else 0,)).fetchone()
+    kinder = conn.execute("select count(*) from student where klasse_id=?", (oid,)).fetchone()[0] if art == "ohne" else 0
+    return render_template("zugang.html", z=z, links=links, protokoll=protokoll, klasse=klasse, heute=heute(), kinder=kinder,
                            **_zeiten_kontext(conn, art, oid))
 
 
 def _zeiten_kontext(conn, art: str, oid: int, fehler: str | None = None, werte: dict | None = None) -> dict:
     from .fetcher import ABRUF_NAMEN, ZUGANG_ARTEN, abrufzeiten
-    if art == "manuell":
+    if art in ("manuell", "ohne"):
         return {"zeiten": []}
     ziel = f"{ZUGANG_ARTEN['dsb' if art == 'dsb' else 'vp']}:{oid}"
     standard = abrufzeiten(conn)
@@ -196,6 +211,22 @@ def zu_lanis(kid):
                      (user, crypto.encrypt(pw, current_app.config["KEY_FILE"]), kind["id"]))
     erstabruf_im_hintergrund(current_app._get_current_object(), student_id=kind["id"])
     return redirect(url_for("einrichten.zugang", art="lanis", oid=kind["id"]))
+
+
+@bp.post("/einrichten/zugang/ohne/<int:kid>/von-hand")
+@login_required("eltern")
+def ohne_zu_von_hand(kid):
+    """Klasse ohne Zugang (#13) ab `ab` von Hand weiterführen; braucht ein Kind in der Klasse."""
+    from .wechsel import wechsel_setzen
+    _herkunft()
+    conn = get_db()
+    if not any(x["art"] == "ohne" and x["id"] == kid for x in zugaenge(conn)):
+        abort(404)
+    if not conn.execute("select 1 from student where klasse_id=?", (kid,)).fetchone():
+        abort(400, "Der Klasse ist kein Kind zugeordnet.")
+    with conn:
+        wechsel_setzen(conn, kid, _ab(request.form), "manuell")
+    return redirect(url_for("einrichten.zugang", art="manuell", oid=kid))
 
 
 @bp.post("/einrichten/zugang/lanis/<int:sid>/von-hand")

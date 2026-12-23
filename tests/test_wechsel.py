@@ -150,3 +150,50 @@ def test_kind_ohne_von_hand_plan_loest_keinen_wechsel_aus(eltern, m, monkeypatch
     eltern.post("/setup/schueler/1", data={"name": "Kind", "klasse_id": "1", "lanis_user": "kind.x",
                                            "lanis_password": "geheim", "fetch_enabled": "1"})
     assert m.execute("select count(*) from erfassung_wechsel").fetchone()[0] == 0
+
+
+# --- #13: Klasse ohne Zugang nach Klassenwechsel des Lanis-Kindes ---
+
+def _klassenwechsel(eltern, m):
+    _zu_lanis(eltern)
+    m.execute("insert into klasse(id,school_id,name,tracking_start,schuljahr) values (2,1,'10a','2026-11-01','2026/27')")
+    m.commit()
+    r = eltern.post("/setup/schueler/1", data={"name": "Kind", "klasse_id": "2", "lanis_user": "kind.x",
+                                                 "fetch_enabled": "1"})
+    assert r.status_code == 302
+
+
+def test_alte_klasse_bleibt_unter_einrichten_erreichbar(eltern, m):
+    from schulausfall.views_einrichten import zugaenge
+    _klassenwechsel(eltern, m)
+    z = {(x["art"], x["id"]) for x in zugaenge(m)}
+    assert ("lanis", 1) in z  # das Kind, jetzt in 10a
+    assert ("ohne", 1) in z  # die alte Klasse 09a
+    html = eltern.get("/einrichten").get_data(as_text=True)
+    assert "/einrichten/zugang/ohne/1" in html and "Ohne Zugang" in html
+    seite = eltern.get("/einrichten/zugang/ohne/1").get_data(as_text=True)
+    assert "Klasse 09a" in seite and "/kalender/k1" in seite
+
+
+def test_klasse_ohne_zugang_von_hand_weiterfuehren(eltern, m):
+    from schulausfall.views_einrichten import zugaenge
+    _klassenwechsel(eltern, m)
+    m.execute("insert into student(id,name,klasse_id) values (2,'Geschwister',1)")
+    m.commit()
+    r = eltern.post("/einrichten/zugang/ohne/1/von-hand", data={"ab": "2026-12-16"})
+    assert r.status_code == 302 and "/einrichten/zugang/manuell/1" in r.headers["Location"]
+    assert ist_manuell(m, 1)
+    assert ("manuell", 1) in {(x["art"], x["id"]) for x in zugaenge(m)}
+
+
+def test_von_hand_ohne_kind_nicht_moeglich(eltern, m):
+    _klassenwechsel(eltern, m)
+    assert eltern.post("/einrichten/zugang/ohne/1/von-hand", data={"ab": "2026-12-16"}).status_code == 400
+    assert "Kind zuordnen" in eltern.get("/einrichten/zugang/ohne/1").get_data(as_text=True)
+
+
+def test_klasse_mit_lanis_kind_ist_nicht_ohne_zugang(eltern, m):
+    from schulausfall.views_einrichten import zugaenge
+    _zu_lanis(eltern)
+    assert not [x for x in zugaenge(m) if x["art"] == "ohne"]
+    assert eltern.get("/einrichten/zugang/ohne/1").status_code == 404

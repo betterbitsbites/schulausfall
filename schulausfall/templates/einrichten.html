@@ -3,15 +3,24 @@
 <h1>Einrichten</h1>
 <div class="card">
   <h2>Zugänge</h2>
-  {% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand'} %}
+  {% set arten = {'lanis': 'Lanis', 'dsb': 'DSBmobile', 'manuell': 'Von Hand', 'ohne': 'Ohne Zugang'} %}
   <ul class="liste">
-  {% for z in zugaenge %}
+  {% for z in zugaenge if z.art != 'ohne' %}
     <li><a href="{{ url_for('einrichten.zugang', art=z.art, oid=z.id) }}"><strong>{{ arten[z.art] }}</strong> · {{ z.schule }} · {{ z.titel }}</a>
       {% if not z.aktiv %}<span class="muted">· Abruf aus</span>{% endif %}
       {% if z.letzter %}<span class="{{ '' if z.letzter.ok else 'error' }}">· {{ 'ok' if z.letzter.ok else 'Fehler' }} {{ z.letzter.zeit | replace('T', ' ') }}{% if not z.letzter.ok and z.letzter.fehler %}: {{ z.letzter.fehler }}{% endif %}</span>{% endif %}
     </li>
   {% else %}<li class="muted">Noch kein Zugang.</li>{% endfor %}
   </ul>
+  {% set ohne = zugaenge | selectattr('art', 'equalto', 'ohne') | list %}
+  {% if ohne %}
+  <h3>Klassen ohne Zugang</h3>
+  <p class="muted">Zum Beispiel nach einem Klassenwechsel. Die Daten bleiben; von Hand weiterführen oder nur ansehen.</p>
+  <ul class="liste">{% for z in ohne %}
+    <li><a href="{{ url_for('einrichten.zugang', art=z.art, oid=z.id) }}"><strong>Ohne Zugang</strong> · {{ z.schule }} · {{ z.titel }}</a>
+      {% if z.letzter %}<span class="muted">· letzter Abruf {{ z.letzter.zeit[:10] }}</span>{% endif %}</li>
+  {% endfor %}</ul>
+  {% endif %}
   <h3>Zugang hinzufügen</h3>
   <p class="actions">
     <form method="post" action="{{ url_for('einrichten.start_neu') }}" class="inline"><button>Von Hand (Stundenplan antippen)</button></form>
