@@ -1,0 +1,5 @@
+{
+  "checks": [
+    {"name": "tests", "cmd": ["{python}", "-m", "pytest", "-q"]}
+  ]
+}
